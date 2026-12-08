@@ -1,57 +1,119 @@
 // src/game/ChapultepecGame.js
 
-import { INVALID_MOVE } from 'boardgame.io/core';
+import { INVALID_MOVE, TurnOrder } from 'boardgame.io/core';
+import { toIndex } from './grid';
+import { createUnit } from './units';
+import { CHAPULTEPEC_MAP } from './maps/chapultepec';
+import {
+  ATTACKER, DEFENDER, canAttack, checkVictory, computeDamage, currentRound, reachableCells, unitsOf,
+} from './rules';
+
+export const PLAYER_NAMES = { '0': 'México', '1': 'EEUU' };
+
+const MAX_LOG = 30;
+
+const log = (G, message) => {
+  G.log.unshift(message);
+  if (G.log.length > MAX_LOG) G.log.pop();
+};
+
+// La unidad existe, es del jugador en turno y todavía no ha terminado su acción
+const ownActiveUnit = (G, playerID, unitId) => {
+  const unit = G.units[unitId];
+  if (!unit || unit.player !== playerID || unit.hasActed) return null;
+  return unit;
+};
+
+export const createInitialState = (map = CHAPULTEPEC_MAP) => {
+  const { width, height, terrain, elevation } = map;
+  const cells = Array(width * height).fill(null);
+  const units = {};
+
+  map.units.forEach(([id, type, player, x, y]) => {
+    const position = toIndex(x, y, width);
+    units[id] = createUnit(id, type, player, position);
+    cells[position] = id;
+  });
+
+  return {
+    map: { width, height },
+    terrain: [...terrain],
+    elevation: [...elevation],
+    cells,
+    units,
+    // Casillas de muro con escala colocada -> jugador que puede usarla
+    ladders: {},
+    scenario: {
+      objectives: (map.objectives ?? []).map(([x, y]) => toIndex(x, y, width)),
+      maxRounds: map.maxRounds ?? Infinity,
+    },
+    log: [],
+  };
+};
 
 export const ChapultepecGame = {
-  name: 'patria-tactics-poc',
+  name: 'sangre-y-bronce',
 
-  setup: () => {
-    // 1. Definimos las estadísticas de las unidades
-    const initialUnits = {
-      'mex_1': { id: 'mex_1', name: 'Cadete', hp: 10, attack: 3, defense: 4, movement: 2, range: 1, player: '0', position: 2 },
-      'mex_2': { id: 'mex_2', name: 'Infantería MX', hp: 15, attack: 4, defense: 2, movement: 3, range: 1, player: '0', position: 3 },
-      'usa_1': { id: 'usa_1', name: 'Tirador', hp: 8, attack: 5, defense: 1, movement: 2, range: 3, player: '1', position: 32 },
-      'usa_2': { id: 'usa_2', name: 'Infantería US', hp: 15, attack: 4, defense: 2, movement: 3, range: 1, player: '1', position: 33 },
-    };
-
-    // 2. Creamos el tablero (Array de 36 posiciones). null = vacío
-    const cells = Array(36).fill(null);
-
-    // 3. Colocamos las unidades en sus posiciones iniciales dentro del tablero
-    Object.values(initialUnits).forEach(unit => {
-      cells[unit.position] = unit.id;
-    });
-
-    // 4. (Opcional pero recomendado) Mapa de elevación para el Castillo
-    // Las filas 0 y 1 (casillas 0-11) son "altura alta", el resto es planicie.
-    const terrain = Array(36).fill('planicie');
-    for(let i = 0; i < 12; i++) terrain[i] = 'colina';
-
-    // Retornamos el estado global (G)
-    return {
-      cells: cells,
-      units: initialUnits,
-      terrain: terrain
-    };
-  },
+  setup: () => createInitialState(),
 
   turn: {
-    // Fases del turno y límites
+    // EEUU ataca primero; cada ronda es un turno de EEUU y uno de México
+    order: TurnOrder.CUSTOM([ATTACKER, DEFENDER]),
+    onBegin: ({ G, ctx }) => {
+      unitsOf(G, ctx.currentPlayer).forEach(unit => {
+        unit.hasMoved = false;
+        unit.hasActed = false;
+      });
+      log(G, `— Ronda ${currentRound(ctx)}: ${PLAYER_NAMES[ctx.currentPlayer]} —`);
+    },
+    // El turno termina solo cuando todas las unidades del jugador han actuado
+    endIf: ({ G, ctx }) => unitsOf(G, ctx.currentPlayer).every(unit => unit.hasActed),
   },
 
   moves: {
-    moveUnit: ({ G, playerID }, fromIndex, toIndex) => {
-      const unitId = G.cells[fromIndex];
-      
-      // 1. Validaciones de seguridad
-      if (!unitId) return INVALID_MOVE; // No hay unidad para mover
-      if (G.units[unitId].player !== playerID) return INVALID_MOVE; // No es tu unidad
-      if (G.cells[toIndex] !== null) return INVALID_MOVE; // La celda destino está ocupada
-      
-      // 2. Ejecutar el movimiento
-      G.cells[fromIndex] = null;         // Vaciamos la celda original
-      G.cells[toIndex] = unitId;         // Ponemos la unidad en la nueva celda
-      G.units[unitId].position = toIndex; // Actualizamos el registro interno de la unidad
+    moveUnit: ({ G, playerID }, unitId, toIndex) => {
+      const unit = ownActiveUnit(G, playerID, unitId);
+      if (!unit || unit.hasMoved) return INVALID_MOVE;
+      if (!reachableCells(G, unitId).includes(toIndex)) return INVALID_MOVE;
+
+      G.cells[unit.position] = null;
+      G.cells[toIndex] = unitId;
+      unit.position = toIndex;
+      unit.hasMoved = true;
+
+      // Mecánica característica: al subir a un muro, la unidad deja una escala para su bando
+      if (unit.climbsWalls && G.terrain[toIndex] === 'muro' && G.ladders[toIndex] === undefined) {
+        G.ladders[toIndex] = unit.player;
+        log(G, `¡${unit.name} coloca una escala en el muro!`);
+      }
+    },
+
+    attack: ({ G, playerID }, attackerId, targetId) => {
+      const attacker = ownActiveUnit(G, playerID, attackerId);
+      if (!attacker || !canAttack(G, attackerId, targetId)) return INVALID_MOVE;
+
+      const target = G.units[targetId];
+      const damage = computeDamage(G, attackerId, targetId);
+      target.hp = Math.max(0, target.hp - damage);
+      attacker.hasMoved = true;
+      attacker.hasActed = true;
+      log(G, `${attacker.name} ataca a ${target.name}: -${damage} HP`);
+
+      if (target.hp === 0) {
+        G.cells[target.position] = null;
+        delete G.units[targetId];
+        log(G, `${target.name} ha caído`);
+      }
+    },
+
+    // Termina la acción de la unidad sin atacar
+    wait: ({ G, playerID }, unitId) => {
+      const unit = ownActiveUnit(G, playerID, unitId);
+      if (!unit) return INVALID_MOVE;
+      unit.hasMoved = true;
+      unit.hasActed = true;
     },
   },
+
+  endIf: ({ G, ctx }) => checkVictory(G, ctx),
 };

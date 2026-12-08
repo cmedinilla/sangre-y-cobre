@@ -1,0 +1,115 @@
+// src/game/rules.js
+// Reglas tácticas puras: movimiento, alcance, línea de visión y daño.
+// Las usan tanto los moves (validación) como el tablero (resaltado y pronóstico).
+
+import { distance, lineBetween, neighbors } from './grid';
+
+export const TERRAIN = {
+  planicie: { label: 'Planicie', moveCost: 1, cover: 0, passable: true,  blocksSight: false },
+  rampa:    { label: 'Rampa',    moveCost: 1, cover: 0, passable: true,  blocksSight: false },
+  bosque:   { label: 'Bosque',   moveCost: 2, cover: 1, passable: true,  blocksSight: false },
+  castillo: { label: 'Castillo', moveCost: 1, cover: 1, passable: true,  blocksSight: false },
+  // Los muros solo se cruzan con escalas (ver canUseWall); quien está encima queda al descubierto
+  muro:     { label: 'Muro',     moveCost: 2, cover: 0, passable: false, blocksSight: true },
+  penasco:  { label: 'Peñasco',  moveCost: 0, cover: 0, passable: false, blocksSight: false },
+};
+
+// Subir un nivel cuesta 1 punto extra; no se puede subir más de un nivel por paso
+const CLIMB_COST = 1;
+const MAX_CLIMB = 1;
+const BASE_DAMAGE = 2;
+
+// Una unidad con escalas sube a cualquier muro; el resto de su bando solo donde ya hay una escala
+export const canUseWall = (G, unit, index) =>
+  G.terrain[index] === 'muro' && (unit.climbsWalls || G.ladders[index] === unit.player);
+
+// Costo de que `unit` entre a `to` desde `from`, o Infinity si no puede
+export const stepCost = (G, unit, from, to) => {
+  const terrain = TERRAIN[G.terrain[to]];
+  if (!terrain.passable && !canUseWall(G, unit, to)) return Infinity;
+  const climb = G.elevation[to] - G.elevation[from];
+  if (climb > MAX_CLIMB) return Infinity;
+  return terrain.moveCost + (climb > 0 ? climb * CLIMB_COST : 0);
+};
+
+// Casillas donde la unidad puede terminar su movimiento (Dijkstra).
+// Se puede atravesar a aliados pero no a enemigos, y no se puede terminar en una casilla ocupada.
+export const reachableCells = (G, unitId) => {
+  const unit = G.units[unitId];
+  const { width, height } = G.map;
+  const best = new Map([[unit.position, 0]]);
+  const frontier = [[unit.position, 0]];
+
+  while (frontier.length > 0) {
+    frontier.sort((a, b) => a[1] - b[1]);
+    const [current, cost] = frontier.shift();
+    if (cost > best.get(current)) continue;
+
+    for (const next of neighbors(current, width, height)) {
+      const occupant = G.cells[next] && G.units[G.cells[next]];
+      if (occupant && occupant.player !== unit.player) continue;
+      const total = cost + stepCost(G, unit, current, next);
+      if (total > unit.movement) continue;
+      if (best.has(next) && best.get(next) <= total) continue;
+      best.set(next, total);
+      frontier.push([next, total]);
+    }
+  }
+
+  return [...best.keys()].filter(index => G.cells[index] === null);
+};
+
+// Alcance efectivo: las unidades a distancia ganan +1 si disparan desde más alto
+export const attackRange = (G, attacker, fromIndex = attacker.position, targetIndex) => {
+  const higher = targetIndex !== undefined && G.elevation[fromIndex] > G.elevation[targetIndex];
+  return attacker.range > 1 && higher ? attacker.range + 1 : attacker.range;
+};
+
+// Una casilla intermedia bloquea la vista si es un muro o si está más alta que ambos extremos
+export const hasLineOfSight = (G, from, to) => {
+  const top = Math.max(G.elevation[from], G.elevation[to]);
+  return lineBetween(from, to, G.map.width).every(index =>
+    !TERRAIN[G.terrain[index]].blocksSight && G.elevation[index] <= top
+  );
+};
+
+export const canAttack = (G, attackerId, targetId) => {
+  const attacker = G.units[attackerId];
+  const target = G.units[targetId];
+  if (!attacker || !target || attacker.player === target.player) return false;
+  if (attacker.heavy && attacker.hasMoved) return false;
+  const dist = distance(attacker.position, target.position, G.map.width);
+  if (dist < attacker.minRange) return false;
+  if (dist > attackRange(G, attacker, attacker.position, target.position)) return false;
+  return dist === 1 || hasLineOfSight(G, attacker.position, target.position);
+};
+
+export const attackTargets = (G, attackerId) =>
+  Object.keys(G.units).filter(targetId => canAttack(G, attackerId, targetId));
+
+// Daño determinista: ataque + base + ventaja de altura - defensa - cobertura (mínimo 1)
+export const computeDamage = (G, attackerId, targetId) => {
+  const attacker = G.units[attackerId];
+  const target = G.units[targetId];
+  const heightDiff = G.elevation[attacker.position] - G.elevation[target.position];
+  const heightBonus = Math.sign(heightDiff);
+  const cover = TERRAIN[G.terrain[target.position]].cover;
+  return Math.max(1, attacker.attack + BASE_DAMAGE + heightBonus - target.defense - cover);
+};
+
+export const unitsOf = (G, player) => Object.values(G.units).filter(unit => unit.player === player);
+
+export const ATTACKER = '1';
+export const DEFENDER = '0';
+
+export const currentRound = (ctx) => Math.ceil(ctx.turn / 2);
+
+// Condiciones de victoria del escenario:
+// EEUU gana si ocupa el objetivo o elimina a los defensores; México, si resiste todas las rondas o elimina a EEUU
+export const checkVictory = (G, ctx) => {
+  const onObjective = G.scenario.objectives.some(index => G.units[G.cells[index]]?.player === ATTACKER);
+  if (onObjective) return { winner: ATTACKER, reason: 'castillo' };
+  if (unitsOf(G, DEFENDER).length === 0) return { winner: ATTACKER, reason: 'eliminacion' };
+  if (unitsOf(G, ATTACKER).length === 0) return { winner: DEFENDER, reason: 'eliminacion' };
+  if (currentRound(ctx) > G.scenario.maxRounds) return { winner: DEFENDER, reason: 'resistencia' };
+};
