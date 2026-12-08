@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react';
 import { PLAYER_NAMES } from '../game/ChapultepecGame';
 import { TERRAIN, attackTargets, computeDamage, currentRound, reachableCells } from '../game/rules';
 import { BRIEFING, HISTORICAL_CONTEXT, getEpilogue } from '../content/historia';
+import {
+  Alert, AlertDescription, AlertTitle, Badge, Banner, Button, Command, CommandItem,
+  Gauge, StatTable, Switch, Window, useSound,
+} from '@bruceblay/materia-ui';
 import { Modal } from '../ui/Modal';
 import './Board.css';
 
@@ -16,6 +20,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const [hoverIndex, setHoverIndex] = useState(null);
   const [dialog, setDialog] = useState('briefing'); // 'briefing' | 'historia' | null
   const [started, setStarted] = useState(false);
+  const sound = useSound();
 
   // La unidad seleccionada puede morir o dejar de ser válida tras un cambio de turno
   const selected = units[selectedId]?.player === ctx.currentPlayer && !units[selectedId].hasActed
@@ -69,6 +74,11 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     setSelectedId(null);
   };
 
+  const closeBriefing = () => {
+    setStarted(true);
+    setDialog(null);
+  };
+
   const handleRestart = () => {
     reset();
     setSelectedId(null);
@@ -101,108 +111,142 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     return `${TERRAIN[terrain[index]].label} · altura ${elevation[index]}${extras.length ? ` · ${extras.join(', ')}` : ''}`;
   };
 
+
   const epilogue = gameOver ? getEpilogue(ctx.gameover) : null;
+
+  // Menú de comandos estilo FF7: el valor queda en null para que cada clic vuelva a disparar la acción
+  const handleCommand = (command) => {
+    if (command === 'esperar') handleWait();
+    else if (command === 'fin') handleEndTurn();
+    else if (command === 'informe') setDialog('briefing');
+    else if (command === 'historia') setDialog('historia');
+  };
 
   return (
     <div className="game">
       <header className="game__header">
-        <h1>Sangre y Bronce: Chapultepec</h1>
-        <p className={`turn-banner turn-banner--p${ctx.currentPlayer}`}>
-          Ronda {round} / {scenario.maxRounds} · {SIDE_LABELS[ctx.currentPlayer]}
-        </p>
+        <Window badge className="game__title">
+          <h1>Sangre y Bronce: Chapultepec</h1>
+        </Window>
+        <Banner className={`turn-banner turn-banner--p${ctx.currentPlayer}`}>
+          <span className="mako-label">Ronda</span>
+          <span className="mako-num">{round}/{scenario.maxRounds}</span>
+          <span>{SIDE_LABELS[ctx.currentPlayer]}</span>
+        </Banner>
+        <div className="game__sound">
+          <span className="mako-label">Sonido</span>
+          <Switch
+            aria-label="Sonido"
+            checked={sound.enabled}
+            onCheckedChange={sound.setEnabled}
+            offLabel="No"
+            onLabel="Sí"
+          />
+        </div>
       </header>
 
       <div className="game__layout">
-        <div
-          className="board"
-          style={{ gridTemplateColumns: `repeat(${map.width}, var(--cell))` }}
-          onContextMenu={(event) => { event.preventDefault(); setSelectedId(null); }}
-          onMouseLeave={() => setHoverIndex(null)}
-        >
-          {cells.map((unitId, index) => {
-            const isTarget = unitId && targets.includes(unitId);
-            const classes = [
-              'cell',
-              `cell--${terrain[index]}`,
-              `cell--h${elevation[index]}`,
-              scenario.objectives.includes(index) && 'cell--objective',
-              reachable.includes(index) && 'cell--reachable',
-              isTarget && 'cell--target',
-              selected?.position === index && 'cell--selected',
-            ].filter(Boolean).join(' ');
+        <Window flush className="board-frame">
+          <div
+            className="board"
+            style={{ gridTemplateColumns: `repeat(${map.width}, var(--cell))` }}
+            onContextMenu={(event) => { event.preventDefault(); setSelectedId(null); }}
+            onMouseLeave={() => setHoverIndex(null)}
+          >
+            {cells.map((unitId, index) => {
+              const isTarget = unitId && targets.includes(unitId);
+              const classes = [
+                'cell',
+                `cell--${terrain[index]}`,
+                `cell--h${elevation[index]}`,
+                scenario.objectives.includes(index) && 'cell--objective',
+                reachable.includes(index) && 'cell--reachable',
+                isTarget && 'cell--target',
+                selected?.position === index && 'cell--selected',
+              ].filter(Boolean).join(' ');
 
-            return (
-              <div
-                key={index}
-                className={classes}
-                onClick={() => handleCellClick(index)}
-                onMouseEnter={() => setHoverIndex(index)}
-              >
-                <span className="cell__height">{elevation[index]}</span>
-                {ladders[index] !== undefined && <span className="cell__marker">🪜</span>}
-                {scenario.objectives.includes(index) && !unitId && <span className="cell__marker">★</span>}
-                {unitId && renderUnit(units[unitId])}
-              </div>
-            );
-          })}
-        </div>
+              return (
+                <div
+                  key={index}
+                  className={classes}
+                  onClick={() => handleCellClick(index)}
+                  onMouseEnter={() => setHoverIndex(index)}
+                >
+                  <span className="cell__height">{elevation[index]}</span>
+                  {ladders[index] !== undefined && <span className="cell__marker">🪜</span>}
+                  {scenario.objectives.includes(index) && !unitId && <span className="cell__marker">★</span>}
+                  {unitId && renderUnit(units[unitId])}
+                </div>
+              );
+            })}
+          </div>
+        </Window>
 
         <aside className="panel">
-          <section className="panel__section">
-            <h2>Unidad</h2>
+          <Window className="panel__section">
+            <h2 className="mako-label">Unidad</h2>
             {inspected ? (
-              <dl className="stats">
-                <dt>Nombre</dt><dd>{inspected.name} ({PLAYER_NAMES[inspected.player]})</dd>
-                <dt>HP</dt><dd>{inspected.hp} / {inspected.maxHp}</dd>
-                <dt>Ataque</dt><dd>{inspected.attack}</dd>
-                <dt>Defensa</dt><dd>{inspected.defense}</dd>
-                <dt>Movimiento</dt><dd>{inspected.movement}</dd>
-                <dt>Alcance</dt>
-                <dd>{inspected.minRange > 1 ? `${inspected.minRange}–${inspected.range}` : inspected.range}</dd>
-                <dt>Terreno</dt><dd>{describeTile(inspected.position)}</dd>
-              </dl>
+              <>
+                <p className="unit-name">
+                  {inspected.name}
+                  <Badge variant={inspected.player === '0' ? 'cyan' : 'yellow'}>
+                    {PLAYER_NAMES[inspected.player]}
+                  </Badge>
+                </p>
+                <Gauge variant="hp" label="HP" value={inspected.hp} max={inspected.maxHp} />
+                <StatTable
+                  className="stats"
+                  rows={[
+                    { label: 'Ataque', value: inspected.attack },
+                    { label: 'Defensa', value: inspected.defense },
+                    { label: 'Movimiento', value: inspected.movement },
+                    {
+                      label: 'Alcance',
+                      value: inspected.minRange > 1 ? `${inspected.minRange}-${inspected.range}` : inspected.range,
+                    },
+                  ]}
+                />
+                <p className="muted">{describeTile(inspected.position)}</p>
+              </>
             ) : (
               <p className="muted">Selecciona una unidad.</p>
             )}
             {hoverIndex !== null && !hoveredUnit && (
               <p className="muted">Casilla: {describeTile(hoverIndex)}</p>
             )}
-          </section>
+          </Window>
 
           {forecast && (
-            <section className="panel__section forecast">
-              <h2>Pronóstico</h2>
-              <p>
-                {forecast.attacker.name} → {forecast.target.name}: <strong>-{forecast.damage} HP</strong>
+            <Alert variant="destructive" compact className="forecast">
+              <AlertTitle>Pronóstico</AlertTitle>
+              <AlertDescription>
+                {forecast.attacker.name} → {forecast.target.name}:{' '}
+                <span className="mako-red">-{forecast.damage} HP</span>
                 {forecast.damage >= forecast.target.hp && ' (eliminado)'}
-              </p>
-            </section>
+              </AlertDescription>
+            </Alert>
           )}
 
-          <section className="panel__section panel__actions">
-            <button type="button" onClick={handleWait} disabled={!selected || gameOver}>
-              Esperar
-            </button>
-            <button type="button" onClick={handleEndTurn} disabled={gameOver}>
-              Fin de turno
-            </button>
-          </section>
+          <Window className="panel__section panel__menu">
+            <Command aria-label="Comandos" value={null} onValueChange={handleCommand}>
+              <CommandItem value="esperar" disabled={!selected || gameOver}>Esperar</CommandItem>
+              <CommandItem value="fin" disabled={gameOver}>Fin de turno</CommandItem>
+              <CommandItem value="informe">Informe de misión</CommandItem>
+              <CommandItem value="historia">Contexto histórico</CommandItem>
+            </Command>
+          </Window>
 
-          <section className="panel__section">
-            <h2>Objetivo</h2>
-            <p className="muted">{BRIEFING.objectives[ctx.currentPlayer]}</p>
-            <div className="panel__links">
-              <button type="button" onClick={() => setDialog('briefing')}>Informe de misión</button>
-              <button type="button" onClick={() => setDialog('historia')}>Contexto histórico</button>
-            </div>
-          </section>
+          <Window className="panel__section">
+            <h2 className="mako-label">Objetivo</h2>
+            <p className="objective">{BRIEFING.objectives[ctx.currentPlayer]}</p>
+          </Window>
 
-          <section className="panel__section">
-            <h2>Registro</h2>
-            <ol className="log">
+          <Window className="panel__section">
+            <h2 className="mako-label">Registro</h2>
+            <ol className="log mako-scroll">
               {G.log.map((entry, i) => <li key={G.log.length - i}>{entry}</li>)}
             </ol>
-          </section>
+          </Window>
         </aside>
       </div>
 
@@ -210,19 +254,20 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
         <Modal
           title={BRIEFING.title}
           subtitle={BRIEFING.date}
-          actions={<button type="button" onClick={() => { setStarted(true); setDialog(null); }}>
+          onClose={closeBriefing}
+          actions={<Button onClick={closeBriefing} sound="confirm">
             {started ? 'Volver' : 'Comenzar batalla'}
-          </button>}
+          </Button>}
         >
           {BRIEFING.intro.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-          <h3>Objetivos</h3>
+          <h3 className="mako-label">Objetivos</h3>
           <ul>
             <li><strong>EEUU:</strong> {BRIEFING.objectives['1']}</li>
             <li><strong>México:</strong> {BRIEFING.objectives['0']}</li>
           </ul>
-          <h3>Regla especial</h3>
+          <h3 className="mako-label">Regla especial</h3>
           <p>{BRIEFING.specialRule}</p>
-          <h3>Cómo jugar</h3>
+          <h3 className="mako-label">Cómo jugar</h3>
           <ul>
             {BRIEFING.controls.map(line => <li key={line}>{line}</li>)}
           </ul>
@@ -232,11 +277,12 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
       {dialog === 'historia' && (
         <Modal
           title={HISTORICAL_CONTEXT.title}
-          actions={<button type="button" onClick={() => setDialog(null)}>Volver</button>}
+          onClose={() => setDialog(null)}
+          actions={<Button variant="ghost" sound="cancel" onClick={() => setDialog(null)}>Volver</Button>}
         >
           {HISTORICAL_CONTEXT.sections.map(section => (
             <div key={section.heading}>
-              <h3>{section.heading}</h3>
+              <h3 className="mako-label">{section.heading}</h3>
               <p>{section.body}</p>
             </div>
           ))}
@@ -248,8 +294,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
           title={epilogue.title}
           subtitle={`Victoria: ${PLAYER_NAMES[ctx.gameover.winner]}`}
           actions={<>
-            <button type="button" onClick={() => setDialog('historia')}>Contexto histórico</button>
-            <button type="button" onClick={handleRestart}>Jugar de nuevo</button>
+            <Button variant="ghost" onClick={() => setDialog('historia')}>Contexto histórico</Button>
+            <Button onClick={handleRestart} sound="save">Jugar de nuevo</Button>
           </>}
         >
           <p>{epilogue.body}</p>

@@ -16,7 +16,7 @@ This demo strictly focuses on validating core tactical mechanics: grid-based mov
 
 This project strictly separates the game state/logic from the rendering layer to ensure maximum scalability.
 
-* **UI & Metagame:** React (optimized via React Compiler) powered by Vite.
+* **UI & Metagame:** React (optimized via React Compiler) powered by Vite, styled with [Materia UI](https://materia-ui.com) (`@bruceblay/materia-ui`) for windows, menus, dialogs and gauges.
 * **Game Engine (Brain):** [boardgame.io](https://boardgame.io/) for deterministic state management, move validation, and turn phases.
 * **Rendering (Phase 2):** PixiJS for WebGL canvas rendering and 2D animations.
 * **Future Cloud Infrastructure:** The architecture is designed to eventually support asynchronous multiplayer and persistent state via a **Node.js** backend, deployed on **AWS**.
