@@ -7,6 +7,7 @@ const App = Client({
   game: ChapultepecGame,
   board: ChapultepecBoard,
   numPlayers: 2, // Jugador 0 (México) vs Jugador 1 (EEUU)
+  debug: import.meta.env.DEV, // El panel de depuración solo aparece en desarrollo
 });
 
 export default App;

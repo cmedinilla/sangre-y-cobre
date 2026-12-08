@@ -1,0 +1,90 @@
+# Roadmap — Sangre y Bronce: 1847
+
+Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min, jugable contra IA) que sirva como base para una campaña de Kickstarter.
+
+## La demo
+
+**El asalto a Chapultepec, 13 de septiembre de 1847.** EEUU sube la colina con escalas; México resiste en el Castillo con los cadetes del Colegio Militar. La batalla es asimétrica:
+
+- **EEUU gana** si toma el Castillo antes del turno N.
+- **México gana** si resiste hasta el turno N.
+
+## Estado actual
+
+- [x] El turno nunca pasa: no hay `events.endTurn` ni botón de fin de turno, así que EEUU nunca juega.
+- [x] `moveUnit` permite moverse a cualquier casilla vacía; no usa `movement`.
+- [x] No hay combate: `attack`, `defense` y `range` no se usan.
+- [x] `terrain` (colina/planicie) solo es visual; no afecta reglas.
+- [x] No hay condición de victoria (`endIf`).
+- [x] `src/game/move.js` y `src/render/PixiCanvas.js` están vacíos; PixiJS no está instalado.
+- [x] Bug: con una unidad seleccionada, hacer clic en otra unidad propia no cambia la selección.
+- [x] Restos de la plantilla de Vite (`App.css`, `hero.png`, `react.svg`) y nombre inconsistente ("patria-tactics").
+
+## M0 — Limpieza
+
+- [x] Borrar los restos de la plantilla de Vite (`App.css`, `hero.png`, `react.svg`).
+- [x] Unificar el nombre del proyecto (Sangre y Bronce) en el README y en `ChapultepecGame.name`.
+- [x] Crear `src/game/grid.js` con utilidades `index ↔ (x,y)`, vecinos y distancia.
+- [x] Mover las estadísticas de las unidades a `src/game/units.js` y el mapa a `src/game/maps/chapultepec.js`.
+- [x] Añadir Vitest y pruebas para las reglas del juego.
+
+## M1 — Núcleo táctico jugable
+
+- [x] **Fin de turno:** botón que llame a `endTurn`, y fin automático cuando todas las unidades ya actuaron.
+- [x] **Acciones por unidad:** cada unidad mueve y ataca una vez por turno (`hasMoved` / `hasActed`).
+- [x] **Movimiento real:** búsqueda de camino (BFS) con costo por terreno y bloqueo por unidades; resaltar las casillas alcanzables.
+- [x] **Ataque:** validar `range`, resaltar objetivos y calcular daño (p. ej. `atk - def + modificadores`, mínimo 1).
+- [x] **Elevación:** cambiar `colina/planicie` por una altura numérica (0–3). Atacar desde más alto da bonus de daño y alcance; subir cuesta más movimiento.
+- [x] **Cobertura:** muros y árboles (ahuehuetes del bosque) que reducen el daño; línea de visión para los tiradores.
+- [x] **Muerte de unidades** y condición de victoria (`endIf`).
+- [x] Corregir el bug de selección; cancelar con clic derecho o Esc.
+- [x] Ocultar el panel de depuración de boardgame.io fuera de desarrollo (`debug: false`).
+
+## M2 — El nivel demo: Chapultepec
+
+- [x] Mapa de ~12×16 casillas: falda de la colina, bosque, rampa, muros y el Castillo arriba.
+- [x] ~5 tipos de unidad con roles claros:
+  - **México:** cadete, infantería de línea, artillería.
+  - **EEUU:** infantería, tirador, unidad con escalas que puede trepar muros.
+- [x] Una mecánica característica (bombardeo previo o escalas). Una sola regla única basta.
+- [x] Objetivos asimétricos con contador de turnos.
+- [x] Informe de misión antes de la batalla y epílogo histórico al terminar.
+- [x] Sección de "Contexto histórico" dentro del juego.
+
+## M3 — IA enemiga
+
+- [ ] IA de utilidad simple: evaluar las casillas alcanzables y elegir la que maximiza daño hecho menos daño recibido.
+- [ ] Modo un jugador: el jugador elige bando y la IA controla el otro.
+- [ ] Retraso y animación en los turnos de la IA para que se entienda qué hizo.
+
+## M4 — Presentación
+
+- [ ] Integrar PixiJS en `src/render/PixiCanvas.js` con vista **isométrica**.
+- [ ] Dirección de arte definida (pixel art o pintado a mano), paleta, uniformes de época y retratos de unidades.
+- [ ] Animaciones de mover, atacar, recibir daño y morir; números flotantes de daño.
+- [ ] Interfaz de juego en React:
+  - [ ] Panel de la unidad seleccionada.
+  - [ ] Pronóstico de ataque ("70% / 4 de daño").
+  - [ ] Indicador de turno.
+  - [ ] Registro de combate.
+- [ ] Tutorial integrado en los primeros 2–3 turnos.
+- [ ] Audio: música de época (marchas, guitarra) y efectos de mosquete y cañón.
+- [ ] Menú principal, pausa y pantallas de victoria y derrota.
+
+## M5 — Distribución
+
+- [ ] Desplegar la demo web en itch.io o en una URL propia.
+- [ ] Guardar la partida en `localStorage`.
+- [ ] Analítica básica: cuántos terminan la batalla, duración de la partida y bando elegido.
+- [ ] Más adelante: empaquetar para escritorio (Tauri o Electron) para Steam.
+
+## M6 — Material para la campaña
+
+- [ ] Página de Steam con lista de deseos **antes** de lanzar el Kickstarter.
+- [ ] Tráiler de 60–90 s y GIFs del combate.
+- [ ] Kit de prensa y ficha del juego: pitch, metas de la campaña y hoja de ruta.
+- [ ] Comunidad activa antes del lanzamiento (Discord, TikTok, Reddit de historia y de juegos tácticos).
+
+## Orden recomendado
+
+**M0 → M1 → M3 → M2**, con M4 en paralelo cuando empiece el trabajo de arte. Primero una partida divertida con cuadros de colores contra la IA; después, invertir en Pixi y arte.

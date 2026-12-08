@@ -32,32 +32,27 @@ To run this POC locally, follow these steps:
 ### Installation
 
    ```sh
-   git clone https://github.com/your_username/patria-tactics.git
+   git clone https://github.com/cmedinilla/sangre-y-bronce.git
+   cd sangre-y-bronce
    npm install
-   npm run dev
+   npm run dev   # servidor de desarrollo
+   npm test      # pruebas de las reglas (Vitest)
    ```
 ### Roadmap & Features
-
-- [x] Initial board setup and CSS Grid rendering.
-
-- [x] Unit placement and base attributes (HP, Attack, Defense).
-
-- [ ] Implement strict movement ranges (Grid pathfinding).
-
-- [ ] Turn system toggle (End Turn logic).
-
-- [ ] Combat mathematics (Damage calculation & terrain modifiers).
-
-- [ ] Replace basic DOM rendering with PixiJS canvas.
+See [ROADMAP.md](ROADMAP.md) for the full task list toward the Kickstarter demo.
 
 ### Directory Structure
-
 ```
 /src
-  ├── /game         # Core logic, state, and rules (boardgame.io)
-  ├── /board        # Grid rendering and tile interaction
-  ├── /ui           # HUD, menus, and React components
-  └── App.jsx       # Client wrapper and initialization
+  ├── /game               # Core logic, state, and rules (boardgame.io)
+  │   ├── ChapultepecGame.js  # Game definition: setup, turns, moves, victory
+  │   ├── rules.js            # Movement, range, line of sight, damage
+  │   ├── grid.js             # Grid helpers (coords, neighbors, distance)
+  │   ├── units.js            # Unit templates and stats
+  │   └── /maps               # Map data (terrain + elevation)
+  ├── /board              # Grid rendering, tile interaction and HUD
+  ├── /render             # PixiJS canvas (Phase 2)
+  └── App.jsx             # Client wrapper and initialization
 ```
 
 ### Contributing
