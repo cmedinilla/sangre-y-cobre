@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { PLAYER_NAMES } from '../game/ChapultepecGame';
 import { attackTargets, bestAttackFrom, currentRound, damageBreakdown, reachableCells } from '../game/rules';
 import { describeAIMove, nextAIMove } from '../game/ai';
-import { actionDuration } from '../render/animations';
 import { BRIEFING, HISTORICAL_CONTEXT, getEpilogue } from '../content/historia';
 import { CHAPULTEPEC_MAP } from '../game/maps/chapultepec';
 import { Button, Command, CommandItem, Switch, Window, useSound } from '@bruceblay/materia-ui';
@@ -22,6 +21,8 @@ import { ConfirmDialog, PauseMenu } from './PauseMenu';
 import { EndScreen } from './EndScreen';
 import { battleSummary, endingHeadline } from './battleSummary';
 import { acknowledgeEvent, currentTip, initialTutorial, recordEvent } from './tutorial';
+import { aiDelay, announceDuration } from './aiPacing';
+import { loadSpeed, saveSpeed } from './speedStorage';
 import { loadTutorialEnabled, saveTutorialEnabled } from './tutorialStorage';
 import { startAudio } from '../audio/engine';
 import { MUSICA_KEY, loadPreference, savePreference } from '../audio/preferences';
@@ -30,13 +31,6 @@ import './Board.css';
 
 const RIVAL = { '0': '1', '1': '0' };
 
-// Ritmo del turno de la IA (ms): pausa antes de su primera acción, tiempo que se ve el anuncio
-// de cada move y pausa tras ejecutarlo. Ninguna pasa de un segundo (spec modo-de-juego)
-const PAUSA_INICIO_TURNO = 700;
-const DURACION_ANUNCIO = 650;
-const PAUSA_ENTRE_ACCIONES = 450;
-// Margen tras la animación de la acción anterior antes de anunciar la siguiente (spec: Esperar a las animaciones)
-const MARGEN_TRAS_ANIMACION = 120;
 
 export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const { cells, units, scenario } = G;
@@ -58,6 +52,10 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const sound = useSound();
   // «Música» se recuerda entre visitas; «Sonido» lo guarda SoundProvider en main.jsx
   const [musicEnabled, setMusicEnabled] = useState(() => loadPreference(MUSICA_KEY));
+  // Velocidad del juego (×1, ×2, ×4), recordada entre visitas; divide pausas de la IA, animaciones y efectos
+  const [speed, setSpeed] = useState(loadSpeed);
+  // Turno de la IA que el jugador pidió saltar (ctx.turn), o null. El salto acaba solo al cambiar de turno
+  const [skipTurn, setSkipTurn] = useState(null);
 
   const gameOver = Boolean(ctx.gameover);
   const aiPlayer = mode?.ai ?? null;
@@ -65,6 +63,9 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   // Con la batalla en marcha, cualquier ventana abierta viene de la pausa: la IA y el tablero se detienen
   const paused = mode !== null && !gameOver && dialog !== null;
   const aiTurn = mode !== null && aiPlayer === ctx.currentPlayer && !gameOver && !paused;
+  // Saltando el turno de la IA: sin anuncios, pausas, animaciones ni efectos de combate. La pausa lo detiene
+  // (aiTurn es falso) y al continuar sigue, porque el salto es de este turno
+  const skipping = mode !== null && aiPlayer === ctx.currentPlayer && !gameOver && skipTurn === ctx.turn;
 
   // La unidad seleccionada puede morir o dejar de ser válida tras un cambio de turno
   const selected = humanTurn && units[selectedId]?.player === ctx.currentPlayer && !units[selectedId].hasActed
@@ -87,33 +88,46 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   // abierta al pulsarlo, la cierra su propio diálogo (Radix) y aquí no se hace nada. Se escucha en captura en
   // window para leer el DOM antes de que Radix cierre la ventana (si no, la pausa se reabriría al cerrarla)
   const canPause = mode !== null && !gameOver && dialog === null;
+  // Espacio salta el turno de la IA (solo en su turno y sin ventanas abiertas). Fuera de las ventanas nunca
+  // activa el control con foco: un Espacio de más tras el salto no debe pulsar «Fin de turno» (Enter sí lo hace)
+  const turn = ctx.turn;
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.key !== 'Escape' || document.querySelector('[role="dialog"]')) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (aiTurn && !event.repeat) setSkipTurn(turn);
+        return;
+      }
+      if (event.key !== 'Escape') return;
       if (selectedId !== null) setSelectedId(null);
       else if (canPause) setDialog('pausa');
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [selectedId, canPause]);
+  }, [selectedId, canPause, aiTurn, turn]);
 
   // Turno de la IA, un move por estado nuevo y en dos fases para que el jugador pueda seguirlo:
-  // 1) tras una pausa decide el move y lo anuncia (o termina el turno si no queda nada);
-  // 2) tras mostrar el anuncio, despacha el move. La limpieza de cada fase evita despachos duplicados (StrictMode)
+  // 1) tras una pausa decide el move y lo anuncia (o termina el turno si no queda nada); las esperas y,
+  //    al saltar el turno, todos los moves se aplican sin anuncio;
+  // 2) tras mostrar el anuncio, despacha el move. La limpieza de cada fase evita despachos duplicados (StrictMode).
+  // Los tiempos salen de aiPacing.js y se dividen por la velocidad
   const turnStarted = Object.values(units)
     .some(unit => unit.player === ctx.currentPlayer && (unit.hasMoved || unit.hasActed));
 
-  const pauseAfterAction = Math.max(PAUSA_ENTRE_ACCIONES, actionDuration(G.lastAction) + MARGEN_TRAS_ANIMACION);
+  const delay = aiDelay({ lastAction: G.lastAction, turnStarted, speed, skipping });
 
   useEffect(() => {
     if (!aiTurn || announce) return undefined;
     const timer = setTimeout(() => {
       const next = nextAIMove(G, ctx.currentPlayer);
-      if (next) setAiPreview({ G, next, announce: describeAIMove(G, next) });
-      else events.endTurn();
-    }, turnStarted ? pauseAfterAction : PAUSA_INICIO_TURNO);
+      if (!next) events.endTurn();
+      else if (skipping || next.move === 'wait') moves[next.move](...next.args);
+      else setAiPreview({ G, next, announce: describeAIMove(G, next) });
+    }, delay);
     return () => clearTimeout(timer);
-  }, [aiTurn, announce, turnStarted, pauseAfterAction, G, ctx.currentPlayer, events]);
+  }, [aiTurn, announce, delay, skipping, G, ctx.currentPlayer, events, moves]);
 
   useEffect(() => {
     if (!announce) return undefined;
@@ -121,9 +135,9 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     const timer = setTimeout(() => {
       setAiPreview(null);
       moves[next.move](...next.args);
-    }, DURACION_ANUNCIO);
+    }, skipping ? 0 : announceDuration(speed));
     return () => clearTimeout(timer);
-  }, [announce, aiPreview, moves]);
+  }, [announce, aiPreview, moves, skipping, speed]);
 
   // Registra lo que hace el bando humano en turno; el tutorial avanza con estos eventos
   const tutorialEvent = (event) => setTutorial(state => recordEvent(state, ctx.currentPlayer, event));
@@ -156,7 +170,12 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     }
   };
 
-  useGameAudio({ G, ctx, mode, menu: dialog !== 'inicio', sfxEnabled: sound.enabled, musicEnabled });
+  useGameAudio({ G, ctx, mode, menu: dialog !== 'inicio', sfxEnabled: sound.enabled, musicEnabled, speed, skipping });
+
+  const handleSpeed = (next) => {
+    setSpeed(next);
+    saveSpeed(next);
+  };
 
   const handleMusic = (enabled) => {
     setMusicEnabled(enabled);
@@ -197,6 +216,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     reset();
     setTutorial(initialTutorial());
     setSelectedId(null);
+    setSkipTurn(null);
     setReturnTo(null);
     setDialog(null);
   };
@@ -206,6 +226,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     reset();
     setTutorial(initialTutorial());
     setSelectedId(null);
+    setSkipTurn(null);
     setMode(null);
     setReturnTo(null);
     setDialog('titulo');
@@ -283,6 +304,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     if (command === 'esperar') handleWait();
     else if (command === 'fin') handleEndTurn();
     else if (command === 'pausa' && canPause) setDialog('pausa');
+    else if (command === 'saltar' && aiTurn) setSkipTurn(ctx.turn);
   };
 
   return (
@@ -328,6 +350,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
             targets={boardTargets}
             selectedPosition={boardSelectedPosition}
             previewPosition={previewPosition}
+            speed={speed}
+            instant={skipping}
             onCellClick={handleCellClick}
             onCellHover={handleHover}
             onCancel={() => setSelectedId(null)}
@@ -354,6 +378,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
             <Command aria-label="Comandos" value={null} onValueChange={handleCommand}>
               <CommandItem value="esperar" disabled={!selected || gameOver}>Esperar</CommandItem>
               <CommandItem value="fin" disabled={gameOver || !humanTurn}>Fin de turno</CommandItem>
+              <CommandItem value="saltar" disabled={!aiTurn}>Saltar turno</CommandItem>
               <CommandItem value="pausa" disabled={!canPause}>Pausa</CommandItem>
             </Command>
           </Window>
@@ -444,6 +469,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
           onMusic={handleMusic}
           tutorial={tutorialEnabled}
           onTutorial={setTutorialPreference}
+          speed={speed}
+          onSpeed={handleSpeed}
           onClose={goBack}
         />
       )}

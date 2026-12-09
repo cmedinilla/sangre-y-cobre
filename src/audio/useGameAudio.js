@@ -11,7 +11,9 @@ import { playSfx } from './sfx';
 
 const RIVAL = { '0': '1', '1': '0' };
 
-export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled }) => {
+// `speed`: velocidad del juego, para que los efectos caigan con las animaciones. `skipping`: turno de la IA
+// saltado; sus acciones no suenan (los avisos de turno y de escala sí)
+export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled, speed = 1, skipping = false }) => {
   const playing = mode !== null;
   const gameover = ctx.gameover ?? null;
   const ladderCount = Object.keys(G.ladders).length;
@@ -33,9 +35,9 @@ export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled }) =
     const id = action?.id ?? null;
     const previous = seen.current.actionId;
     seen.current.actionId = id;
-    if (!playing || id === null || (previous !== null && id <= previous)) return;
-    for (const cue of soundCuesFor(action, G)) playSfx(cue.sound, cue.at);
-  }, [G, playing]);
+    if (!playing || skipping || id === null || (previous !== null && id <= previous)) return;
+    for (const cue of soundCuesFor(action, G, speed)) playSfx(cue.sound, cue.at);
+  }, [G, playing, skipping, speed]);
 
   // Aviso de turno (no al empezar la partida: ahí entra la música)
   useEffect(() => {

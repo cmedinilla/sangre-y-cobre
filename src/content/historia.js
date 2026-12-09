@@ -34,6 +34,7 @@ export const BRIEFING = {
     'La artillería no dispara a quemarropa ni después de moverse.',
     'Esc o clic derecho cancela la selección.',
     'En un jugador, la IA mueve el otro bando en su turno; mientras tanto no puedes dar órdenes.',
+    'Para no esperar a la IA, pulsa «Saltar turno» o Espacio; en Ajustes puedes acelerar el juego a ×2 o ×4.',
   ],
 };
 

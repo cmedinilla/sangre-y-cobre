@@ -52,7 +52,7 @@ Para que la espera tampoco añada pausa, la pausa siguiente se calcula con una f
 
 `Board.jsx` guarda `skipping` (booleano).
 
-- **Lo activan** «Saltar turno» (nuevo `CommandItem` con valor `saltar`, activo solo con `aiTurn`) y la tecla Espacio. La tecla se escucha en el mismo `keydown` en captura que Escape, y solo actúa con `aiTurn`, sin `[role="dialog"]` abierto y sin repetición de tecla. Llama a `preventDefault` para que Espacio no active el botón que tenga el foco.
+- **Lo activan** «Saltar turno» (nuevo `CommandItem` con valor `saltar`, activo solo con `aiTurn`) y la tecla Espacio. La tecla se escucha en el mismo `keydown` en captura que Escape, y solo actúa con `aiTurn`, sin `[role="dialog"]` abierto y sin repetición de tecla. Sin ventana abierta, Espacio llama siempre a `preventDefault` y `stopPropagation`, también en el turno del jugador: así un Espacio de más tras el salto no activa el comando con foco (en la prueba, «Fin de turno» terminaba el turno del jugador). Enter sigue activando los comandos.
 - **Mientras salta:**
   - la fase 1 corre con pausa 0 y despacha cada move sin anuncio (igual que las esperas);
   - el renderizador recibe `instant: true`, y el audio no programa efectos para acciones con un `id` visto mientras `skipping`.
@@ -70,7 +70,7 @@ La música del bando sigue. Los avisos del spec `audio` («Avisos») no cambian:
 
 - **[Despachos en ráfaga]** Durante un salto cada move provoca un render de React. Con unas 20 acciones por turno es instantáneo para el jugador. → Si se nota lentitud, la pausa 0 puede pasar a `requestAnimationFrame`.
 - **[StrictMode y efectos con pausa 0]** Un `setTimeout(…, 0)` sigue limpiándose en el retorno del efecto, igual que hoy. → Una prueba manual en `npm run dev` con StrictMode comprueba que no hay moves duplicados (el panel de depuración los mostraría como rechazados).
-- **[Espacio y accesibilidad]** Capturar Espacio puede chocar con un botón enfocado. → Solo se captura en el turno de la IA y sin diálogos abiertos, cuando los únicos botones activos son «Pausa» y «Saltar turno».
+- **[Espacio y accesibilidad]** Capturar Espacio puede chocar con un botón enfocado. → Sin diálogos abiertos, Espacio no activa ningún control del tablero; con el teclado, los comandos se activan con Enter. Dentro de las ventanas Espacio funciona como siempre.
 - **[Animación a medias al cambiar la velocidad]** → La velocidad nueva se aplica desde la siguiente acción.
 - **[Reducir movimiento]** Sigue igual a cualquier velocidad. Los desvanecimientos también se dividen por la velocidad.
 

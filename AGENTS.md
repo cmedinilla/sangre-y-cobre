@@ -96,10 +96,12 @@ src/
 │   ├── StartScreen.jsx, TitleScreen.jsx  # «Pulsa para empezar» y título
 │   ├── SettingsDialog.jsx, PauseMenu.jsx, EndScreen.jsx  # Ajustes y créditos, pausa, final
 │   ├── battleSummary.js    # Titular y resumen de la pantalla de final (puro, probado)
+│   ├── aiPacing.js         # Ritmo del turno de la IA: pausas y anuncio según velocidad y salto (puro, probado)
+│   ├── speedStorage.js     # Velocidad del juego (×1, ×2, ×4) en localStorage
 │   └── IsoBoard.jsx        # Puente React ↔ Pixi (crea el renderizador una vez, le pasa cada estado)
 ├── render/
 │   ├── PixiCanvas.js       # IsoRenderer: solo dibuja; recibe estado con render() y emite clics/hover
-│   ├── animations.js       # Duraciones y curvas de las animaciones, puras (probadas en animations.test.js)
+│   ├── animations.js       # Duraciones (a ×1; `scaled` aplica la velocidad) y curvas de las animaciones, puras (probadas en animations.test.js)
 │   └── iso.js              # Proyección isométrica pura (probada en iso.test.js)
 ├── art/
 │   ├── palette.js          # Paleta única: todo color de arte sale de aquí
@@ -174,7 +176,8 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - **Pronóstico**: el daño y su desglose salen de `damageBreakdown` (`rules.js`), la misma función que usa `computeDamage`; la UI no calcula daño. Con una unidad sin mover seleccionada y el cursor sobre un enemigo fuera de tiro, `bestAttackFrom` da la mejor casilla alcanzable (más daño, luego menos pasos) para el pronóstico "tras moverse"; es solo informativo. `withUnitAt` crea el estado hipotético con una unidad en otra casilla (lo usan también la IA y las pruebas).
 - **Turno**: `TurnBanner` muestra ronda, bando y unidades por actuar; `TurnToast` es un aviso CSS que se reinicia con `key={ctx.turn}`, no captura el ratón y con `prefers-reduced-motion` solo cambia la opacidad.
 - **Tutorial**: consejos en el panel durante las rondas 1–3, solo en turno humano. `Board.jsx` registra eventos de lo que hace el jugador (`seleccionar`, `mover`, `actuar`, `finTurno`, `pronosticoTrasMover`, `seleccionarArtilleria`, `entendido:<id>`) con `recordEvent`, y `currentTip` da el primer consejo pendiente del bando. Para añadir un consejo, agrégalo en `src/content/tutorial.js` con su evento (`completesOn`) o `acknowledge: true` si es informativo; si necesita un evento nuevo, emítelo desde el handler de `Board.jsx` que corresponda. La preferencia se guarda en `localStorage` (`sangre-y-bronce:tutorial`).
-- **Modo de juego**: `Board.jsx` guarda `mode` (`null` hasta elegir en el informe; `mode.ai` es el bando de la IA o `null` en dos jugadores). En el turno de la IA, dos `useEffect` juegan un move por estado en dos fases: tras una pausa piden `nextAIMove` de `src/game/ai.js` y guardan el anuncio (`describeAIMove`, con el `G` en que se calculó) que se pinta con los resaltados normales y el panel; tras `DURACION_ANUNCIO` despachan el move. Los tiempos son constantes al inicio de `Board.jsx`. La entrada del humano queda bloqueada.
+- **Modo de juego**: `Board.jsx` guarda `mode` (`null` hasta elegir en el informe; `mode.ai` es el bando de la IA o `null` en dos jugadores). En el turno de la IA, dos `useEffect` juegan un move por estado en dos fases: tras una pausa piden `nextAIMove` de `src/game/ai.js` y guardan el anuncio (`describeAIMove`, con el `G` en que se calculó) que se pinta con los resaltados normales y el panel; tras `DURACION_ANUNCIO` despachan el move. Las esperas de la IA se despachan sin anuncio. Los tiempos y `aiDelay` viven en `src/board/aiPacing.js` (puro, probado). La entrada del humano queda bloqueada.
+- **Velocidad y salto**: `speed` (×1, ×2, ×4; `src/board/speedStorage.js`, clave `sangre-y-bronce:velocidad`, en Ajustes) divide las pausas de la IA, el anuncio, las animaciones (`IsoRenderer` recibe `speed` y cada animación guarda la suya al empezar) y los instantes de los efectos (`soundCuesFor(action, G, speed)`). Las duraciones de `animations.js` son siempre a ×1; usa `scaled(ms, speed)`. «Saltar turno» o Espacio (solo en el turno de la IA y sin ventanas abiertas) guarda `skipTurn = ctx.turn`: la IA juega el resto sin pausas ni anuncios, el renderizador recibe `instant` (coloca las figuras sin animar) y los efectos de combate no suenan. Sin ventanas abiertas, Espacio nunca activa el control con foco.
 
 ## CI y despliegue
 

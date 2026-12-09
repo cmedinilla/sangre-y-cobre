@@ -295,7 +295,9 @@
   margin-top: 12px;
 }
 
-.settings__row .mako-label { min-width: 90px; }
+.settings__row .mako-label { min-width: 110px; }
+/* El cursor de mano del radio seleccionado se dibuja a la izquierda de la opción: deja sitio para que no pise la etiqueta */
+.settings__speed { margin-left: 28px; }
 .settings__row .muted { margin: 0; }
 
 /* Pantalla de final */

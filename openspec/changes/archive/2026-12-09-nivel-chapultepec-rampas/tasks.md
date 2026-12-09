@@ -34,7 +34,7 @@
 
   Si una meta falla, ajustar el trazado (bosque y rampas) antes de tocar `units.js`, y anotar en el design qué se cambió. Guardar `npm run sim -- --json` antes y después para el resumen.
 - [x] 4.2 Añadir a los controles de `BRIEFING` en `src/content/historia.js` una línea: solo se cambia de franja por las rampas, o por los muros con escalas. Revisar si algún consejo de `src/content/tutorial.js` lo contradice. Verificar en `npm run dev` que el informe lo muestra.
-- [ ] 4.3 Jugar en `npm run dev` una partida como EEUU y otra como México contra la IA. Comprobar que:
+- [x] 4.3 Jugar en `npm run dev` una partida como EEUU y otra como México contra la IA. Comprobar que:
   - los resaltados nunca ofrecen subir por un acantilado;
   - la rampa este se puede recorrer;
   - la artillería dispara a la ladera;
@@ -51,4 +51,4 @@
 
   Verificar leyendo el diff.
 - [x] 5.2 Verificación final: `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate` pasan; reportar cualquier fallo tal cual.
-- [ ] 5.3 Archivar el cambio con `openspec-archive-change`, que crea la capacidad `mapa-chapultepec` y actualiza `movimiento` e `ia-enemiga` en `openspec/specs/`. Verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
+- [x] 5.3 Archivar el cambio con `openspec-archive-change`, que crea la capacidad `mapa-chapultepec` y actualiza `movimiento` e `ia-enemiga` en `openspec/specs/`. Verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.

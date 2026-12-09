@@ -20,7 +20,9 @@ El cambio de OpenSpec `nivel-chapultepec-rampas` aplicó las mejoras de priorida
 | Escalas colocadas | 0 | 0 |
 | Ataques de tiradores (IA contra IA) | 1 | 1 |
 
-Siguen abiertos: el primer contacto en la ronda 4, los tiradores casi sin disparar, las escalas sin usar y el objetivo que se bloquea parqueando unidades. Falta la prueba con partidas humanas (tarea 4.3 del cambio).
+Prueba manual hecha (tarea 4.3 del cambio): quedan **dudas sobre las rampas**, sin concretar todavía; se dejan como están por ahora y conviene revisarlas en el próximo playtest.
+
+Siguen abiertos: el primer contacto en la ronda 4, los tiradores casi sin disparar, las escalas sin usar y el objetivo que se bloquea parqueando unidades.
 
 ## Resumen del nivel
 

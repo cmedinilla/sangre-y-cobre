@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GOLPE, MUERTE, PASO_RUTA, REACCION, actionDuration, blink, easeOutCubic, hop, lunge, shake,
+  GOLPE, MUERTE, PASO_RUTA, REACCION, actionDuration, scaled, blink, easeOutCubic, hop, lunge, shake,
 } from './animations';
 
 describe('duración de las acciones', () => {
@@ -22,6 +22,24 @@ describe('duración de las acciones', () => {
 
   it('la ruta más larga posible (3 pasos) cabe en la pausa de la IA', () => {
     expect(actionDuration({ id: 1, type: 'move', unitId: 'a', path: [0, 1, 2, 3] }) + 120).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('velocidad', () => {
+  const move = { id: 1, type: 'move', unitId: 'a', path: [0, 1, 2, 3] };
+  const kill = { id: 2, type: 'attack', unitId: 'a', targetId: 'b', damage: 9, killed: true };
+
+  it('a ×1 las duraciones no cambian', () => {
+    expect(scaled(PASO_RUTA)).toBe(PASO_RUTA);
+    expect(scaled(PASO_RUTA, 1)).toBe(PASO_RUTA);
+    expect(actionDuration(move, 1)).toBe(actionDuration(move));
+  });
+
+  it('a ×2 y ×4 se dividen', () => {
+    expect(scaled(MUERTE, 2)).toBe(MUERTE / 2);
+    expect(actionDuration(move, 2)).toBe(3 * PASO_RUTA / 2);
+    expect(actionDuration(kill, 4)).toBe((GOLPE + REACCION + MUERTE) / 4);
+    expect(actionDuration({ id: 3, type: 'wait', unitId: 'a' }, 4)).toBe(0);
   });
 });
 

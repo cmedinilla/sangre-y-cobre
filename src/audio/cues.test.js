@@ -38,3 +38,22 @@ describe('sonidos de cada acción', () => {
     expect(soundCuesFor(attack('desconocido'), G)[0].sound).toBe('mosquete');
   });
 });
+
+describe('sonidos a otra velocidad', () => {
+  const move = { id: 1, type: 'move', unitId: 'inf', path: [0, 1, 2, 3] };
+
+  it('a ×1 los instantes no cambian', () => {
+    expect(soundCuesFor(move, G, 1)).toEqual(soundCuesFor(move, G));
+    expect(soundCuesFor(attack('inf', true), G, 1)).toEqual(soundCuesFor(attack('inf', true), G));
+  });
+
+  it('a ×2 los pasos suenan a la mitad del intervalo, cada uno al llegar a su casilla', () => {
+    expect(soundCuesFor(move, G, 2).map(cue => cue.at)).toEqual([PASO_RUTA / 2, PASO_RUTA, 3 * PASO_RUTA / 2]);
+  });
+
+  it('a ×4 el golpe, el impacto y la caída se adelantan igual', () => {
+    expect(soundCuesFor(attack('inf', true), G, 4)).toEqual([
+      { sound: 'golpe', at: CONTACTO / 4 }, { sound: 'impacto', at: GOLPE / 4 }, { sound: 'caida', at: (GOLPE + REACCION) / 4 },
+    ]);
+  });
+});
