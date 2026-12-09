@@ -69,7 +69,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
   - [x] Indicador de turno (unidades por actuar y aviso al cambiar de turno).
   - [x] Registro de combate (por bando, rondas como separadores, caídas y escalas destacadas).
 - [x] Tutorial integrado en los primeros 2–3 turnos (consejos contextuales por bando en las rondas 1–3; se puede cerrar y se recuerda).
-- [ ] Audio: música de época (marchas, guitarra) y efectos de mosquete y cañón.
+- [x] Audio: música de época (marchas, guitarra) y efectos de mosquete y cañón.
 - [ ] Menú principal, pausa y pantallas de victoria y derrota.
 - [ ] Que el panel lateral quepa junto al tablero a 1280 px de ancho (hoy pasa debajo: tablero de 944 px + panel de 320 px).
 

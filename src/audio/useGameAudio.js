@@ -1,0 +1,68 @@
+// src/audio/useGameAudio.js
+// Une la partida con el audio: efectos de cada acción nueva de G.lastAction (sincronizados con su
+// animación), música del bando en turno, avisos de turno y de escala, y tema de victoria o derrota.
+// No suena nada hasta que hay modo (el AudioContext se crea al elegir bando, ver startAudio).
+import { useEffect, useRef } from 'react';
+import { soundCuesFor } from './cues';
+import { setBusEnabled } from './engine';
+import { SIDE_THEME } from './melodies';
+import { playStinger, setTheme } from './music';
+import { playSfx } from './sfx';
+
+const RIVAL = { '0': '1', '1': '0' };
+
+export const useGameAudio = ({ G, ctx, mode, sfxEnabled, musicEnabled }) => {
+  const playing = mode !== null;
+  const gameover = ctx.gameover ?? null;
+  const ladderCount = Object.keys(G.ladders).length;
+
+  // Lo último que ya sonó (o que ya estaba al montar): el primer estado y el reinicio no suenan
+  const seen = useRef({ actionId: G.lastAction?.id ?? null, turn: ctx.turn, ladders: ladderCount, gameover });
+
+  useEffect(() => {
+    setBusEnabled('sfx', sfxEnabled);
+  }, [sfxEnabled]);
+
+  useEffect(() => {
+    setBusEnabled('music', musicEnabled);
+  }, [musicEnabled]);
+
+  // Efectos de la acción nueva. El id solo crece en una partida; si baja o vuelve a null es un reinicio
+  useEffect(() => {
+    const action = G.lastAction;
+    const id = action?.id ?? null;
+    const previous = seen.current.actionId;
+    seen.current.actionId = id;
+    if (!playing || id === null || (previous !== null && id <= previous)) return;
+    for (const cue of soundCuesFor(action, G)) playSfx(cue.sound, cue.at);
+  }, [G, playing]);
+
+  // Aviso de turno (no al empezar la partida: ahí entra la música)
+  useEffect(() => {
+    const previous = seen.current.turn;
+    seen.current.turn = ctx.turn;
+    if (playing && !gameover && ctx.turn > previous) playSfx('turno');
+  }, [ctx.turn, playing, gameover]);
+
+  // Aviso de escala: aparece una entrada nueva en G.ladders
+  useEffect(() => {
+    const previous = seen.current.ladders;
+    seen.current.ladders = ladderCount;
+    if (playing && ladderCount > previous) playSfx('escala');
+  }, [ladderCount, playing]);
+
+  // Música del bando en turno; se calla antes de elegir bando y al terminar la partida
+  const theme = playing && !gameover ? SIDE_THEME[ctx.currentPlayer] : null;
+  useEffect(() => {
+    setTheme(theme);
+  }, [theme]);
+
+  // Final: victoria si ganó un bando humano (en dos jugadores, siempre), si no derrota
+  useEffect(() => {
+    const previous = seen.current.gameover;
+    seen.current.gameover = gameover;
+    if (!playing || !gameover || previous) return;
+    const humanWon = mode.ai === null || gameover.winner === RIVAL[mode.ai];
+    playStinger(humanWon ? 'victoria' : 'derrota');
+  }, [gameover, playing, mode]);
+};
