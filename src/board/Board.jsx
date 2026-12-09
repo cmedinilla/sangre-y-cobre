@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { PLAYER_NAMES } from '../game/ChapultepecGame';
 import { TERRAIN, attackTargets, computeDamage, currentRound, reachableCells } from '../game/rules';
-import { nextAIMove } from '../game/ai';
+import { describeAIMove, nextAIMove } from '../game/ai';
 import { BRIEFING, HISTORICAL_CONTEXT, getEpilogue } from '../content/historia';
 import {
   Alert, AlertDescription, AlertTitle, Badge, Banner, Button, Command, CommandItem,
@@ -16,6 +16,12 @@ import './Board.css';
 const SIDE_LABELS = { '0': 'México (Defensores)', '1': 'EEUU (Atacantes)' };
 const RIVAL = { '0': '1', '1': '0' };
 
+// Ritmo del turno de la IA (ms): pausa antes de su primera acción, tiempo que se ve el anuncio
+// de cada move y pausa tras ejecutarlo. Ninguna pasa de un segundo (spec modo-de-juego)
+const PAUSA_INICIO_TURNO = 700;
+const DURACION_ANUNCIO = 650;
+const PAUSA_ENTRE_ACCIONES = 450;
+
 export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const { cells, units, terrain, elevation, ladders, scenario } = G;
 
@@ -25,6 +31,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const [dialog, setDialog] = useState('briefing'); // 'briefing' | 'historia' | null
   // Modo de juego: null hasta elegirlo en el informe; `ai` es el bando que controla la IA (null en dos jugadores)
   const [mode, setMode] = useState(null);
+  // Move de la IA anunciado y todavía sin ejecutar: { G, next, announce }
+  const [aiPreview, setAiPreview] = useState(null);
   const sound = useSound();
 
   const gameOver = Boolean(ctx.gameover);
@@ -39,6 +47,14 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
   const reachable = selected && !selected.hasMoved ? reachableCells(G, selected.id) : [];
   const targets = selected ? attackTargets(G, selected.id) : [];
+
+  // El anuncio solo vale para el estado en que se calculó: tras ejecutarse, reiniciar o terminar la partida
+  // deja de mostrarse sin esperar a limpiarlo
+  const announce = aiTurn && aiPreview?.G === G ? aiPreview.announce : null;
+  const announcedUnit = announce ? units[announce.unitId] : null;
+  const boardReachable = announce ? (announce.moveTo !== null ? [announce.moveTo] : []) : reachable;
+  const boardTargets = announce ? (announce.targetId !== null ? [announce.targetId] : []) : targets;
+  const boardSelectedPosition = announce ? announce.position : selected?.position ?? null;
   const round = Math.min(currentRound(ctx), scenario.maxRounds);
 
   useEffect(() => {
@@ -49,17 +65,31 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Turno de la IA: despacha un move por cada estado nuevo hasta que el turno pase al humano.
-  // El timeout deja pintar cada estado intermedio, y la limpieza evita despachos duplicados (StrictMode)
+  // Turno de la IA, un move por estado nuevo y en dos fases para que el jugador pueda seguirlo:
+  // 1) tras una pausa decide el move y lo anuncia (o termina el turno si no queda nada);
+  // 2) tras mostrar el anuncio, despacha el move. La limpieza de cada fase evita despachos duplicados (StrictMode)
+  const turnStarted = Object.values(units)
+    .some(unit => unit.player === ctx.currentPlayer && (unit.hasMoved || unit.hasActed));
+
   useEffect(() => {
-    if (!aiTurn) return undefined;
+    if (!aiTurn || announce) return undefined;
     const timer = setTimeout(() => {
       const next = nextAIMove(G, ctx.currentPlayer);
-      if (next) moves[next.move](...next.args);
+      if (next) setAiPreview({ G, next, announce: describeAIMove(G, next) });
       else events.endTurn();
-    }, 0);
+    }, turnStarted ? PAUSA_ENTRE_ACCIONES : PAUSA_INICIO_TURNO);
     return () => clearTimeout(timer);
-  }, [aiTurn, G, ctx.currentPlayer, moves, events]);
+  }, [aiTurn, announce, turnStarted, G, ctx.currentPlayer, events]);
+
+  useEffect(() => {
+    if (!announce) return undefined;
+    const { next } = aiPreview;
+    const timer = setTimeout(() => {
+      setAiPreview(null);
+      moves[next.move](...next.args);
+    }, DURACION_ANUNCIO);
+    return () => clearTimeout(timer);
+  }, [announce, aiPreview, moves]);
 
   const handleCellClick = (index) => {
     if (gameOver || !humanTurn) return;
@@ -109,10 +139,15 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   };
 
   const hoveredUnit = units[cells[hoverIndex]];
-  const forecast = selected && hoveredUnit && targets.includes(hoveredUnit.id)
-    ? { attacker: selected, target: hoveredUnit, damage: computeDamage(G, selected.id, hoveredUnit.id) }
-    : null;
-  const inspected = hoveredUnit ?? selected;
+  const announcedTarget = announce?.targetId != null ? units[announce.targetId] : null;
+  let forecast = null;
+  if (selected && hoveredUnit && targets.includes(hoveredUnit.id)) {
+    forecast = { attacker: selected, target: hoveredUnit, damage: computeDamage(G, selected.id, hoveredUnit.id) };
+  } else if (announcedUnit && announcedTarget) {
+    // Anuncio de un ataque de la IA: el mismo pronóstico que vería el jugador
+    forecast = { attacker: announcedUnit, target: announcedTarget, damage: computeDamage(G, announcedUnit.id, announcedTarget.id) };
+  }
+  const inspected = hoveredUnit ?? selected ?? announcedUnit;
 
   const describeTile = (index) => {
     const extras = [
@@ -161,9 +196,9 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
         <Window flush className="board-frame">
           <IsoBoard
             G={G}
-            reachable={reachable}
-            targets={targets}
-            selectedPosition={selected?.position ?? null}
+            reachable={boardReachable}
+            targets={boardTargets}
+            selectedPosition={boardSelectedPosition}
             onCellClick={handleCellClick}
             onCellHover={setHoverIndex}
             onCancel={() => setSelectedId(null)}

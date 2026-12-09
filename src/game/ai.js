@@ -131,3 +131,16 @@ export const nextAIMove = (G, playerID) => {
   const action = chooseAction(G, playerID);
   return action && toMove(action);
 };
+
+// Anuncio de un move de la IA para que el tablero lo muestre antes de ejecutarlo:
+// { unitId, position, moveTo, targetId } (moveTo y targetId en null cuando no aplican), o null sin move.
+export const describeAIMove = (G, next) => {
+  if (!next) return null;
+  const [unitId, arg] = next.args;
+  return {
+    unitId,
+    position: G.units[unitId].position,
+    moveTo: next.move === 'moveUnit' ? arg : null,
+    targetId: next.move === 'attack' ? arg : null,
+  };
+};
