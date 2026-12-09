@@ -55,7 +55,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 
 - [x] IA de utilidad simple: evaluar las casillas alcanzables y elegir la que maximiza daño hecho menos daño recibido.
 - [x] Modo un jugador: el jugador elige bando y la IA controla el otro.
-- [ ] Retraso y animación en los turnos de la IA para que se entienda qué hizo.
+- [x] Retraso y animación en los turnos de la IA para que se entienda qué hizo.
 
 ## M4 — Presentación
 

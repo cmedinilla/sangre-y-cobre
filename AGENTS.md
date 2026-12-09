@@ -119,6 +119,7 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 
 - `IsoRenderer` no conoce las reglas. Recibe `{ G, reachable, targets, selectedPosition }` y emite `onCellClick`, `onCellHover` y `onCancel` (clic derecho).
 - El terreno se construye una vez por mapa; en cada estado solo se redibujan resaltados y unidades.
+- Cuando una sola unidad cambia de casilla, su figura se desliza en línea recta con el `ticker` de Pixi (`DURACION_DESLIZAMIENTO`); si cambian varias a la vez (reinicio) o el sistema pide `prefers-reduced-motion`, se colocan sin animación.
 - Orden de pintado con `zIndex = depth(x, y)`; las unidades van en `depth + 5`.
 - El clic se resuelve con el `hitArea` de cada prisma (la casilla de enfrente gana), no con una proyección inversa.
 - `init()` es asíncrono: con `StrictMode` el componente monta, desmonta y vuelve a montar, así que el renderizador comprueba `destroyed` después de cada `await`.
@@ -139,7 +140,7 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - Menú de comandos: `<Command value={null} onValueChange={...}>`. Con el valor fijo en `null`, cada clic vuelve a disparar la acción.
 - Diálogos: usa `Modal` de `src/ui/Modal.jsx`. Sin `onClose` no se pueden cerrar con Escape (lo usa la pantalla de fin de partida).
 - Los sonidos de menú vienen de `SoundProvider`; el interruptor de sonido está en el encabezado.
-- **Modo de juego**: `Board.jsx` guarda `mode` (`null` hasta elegir en el informe; `mode.ai` es el bando de la IA o `null` en dos jugadores). En el turno de la IA, un `useEffect` despacha `nextAIMove` de `src/game/ai.js` un move por estado (con `setTimeout`), y la entrada del humano queda bloqueada.
+- **Modo de juego**: `Board.jsx` guarda `mode` (`null` hasta elegir en el informe; `mode.ai` es el bando de la IA o `null` en dos jugadores). En el turno de la IA, dos `useEffect` juegan un move por estado en dos fases: tras una pausa piden `nextAIMove` de `src/game/ai.js` y guardan el anuncio (`describeAIMove`, con el `G` en que se calculó) que se pinta con los resaltados normales y el panel; tras `DURACION_ANUNCIO` despachan el move. Los tiempos son constantes al inicio de `Board.jsx`. La entrada del humano queda bloqueada.
 
 ## CI y despliegue
 

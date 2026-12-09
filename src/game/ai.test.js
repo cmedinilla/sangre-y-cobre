@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Client } from 'boardgame.io/client';
 import { TurnOrder } from 'boardgame.io/core';
 import { ChapultepecGame, createInitialState } from './ChapultepecGame';
-import { chooseAction, nextAIMove, unitOptions } from './ai';
+import { chooseAction, describeAIMove, nextAIMove, unitOptions } from './ai';
 import { distance } from './grid';
 import { at, makeState } from './testUtils';
 
@@ -249,5 +249,34 @@ describe('IA de utilidad: un move a la vez', () => {
       dispatch(client, next.move, ...next.args);
     }
     expect(['0', '1']).toContain(client.getState().ctx.gameover.winner);
+  });
+});
+
+describe('IA de utilidad: anuncio del move', () => {
+  const G = makeState({
+    width: 5, height: 1,
+    units: [['us', 'infanteriaUs', '1', 0, 0], ['mx', 'cadete', '0', 4, 0]],
+  });
+
+  it('describe un movimiento con su casilla de destino', () => {
+    const next = { move: 'moveUnit', args: ['us', at(G, 2, 0)] };
+    expect(describeAIMove(G, next)).toEqual({ unitId: 'us', position: at(G, 0, 0), moveTo: at(G, 2, 0), targetId: null });
+  });
+
+  it('describe un ataque con su objetivo', () => {
+    expect(describeAIMove(G, { move: 'attack', args: ['us', 'mx'] }))
+      .toEqual({ unitId: 'us', position: at(G, 0, 0), moveTo: null, targetId: 'mx' });
+  });
+
+  it('describe una espera sin destino ni objetivo', () => {
+    expect(describeAIMove(G, { move: 'wait', args: ['us'] }))
+      .toEqual({ unitId: 'us', position: at(G, 0, 0), moveTo: null, targetId: null });
+  });
+
+  it('sin move no hay anuncio, y no muta el estado', () => {
+    const before = JSON.stringify(G);
+    expect(describeAIMove(G, null)).toBeNull();
+    describeAIMove(G, nextAIMove(G, '1'));
+    expect(JSON.stringify(G)).toBe(before);
   });
 });

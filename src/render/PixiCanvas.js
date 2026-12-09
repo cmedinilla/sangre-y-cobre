@@ -29,6 +29,12 @@ const SIDE_COLORS = {
 
 const FIGURE_SCALE = 2;
 
+// Desplazamiento de una figura al cambiar de casilla (en línea recta; la ruta y el resto de animaciones son de M4)
+const DURACION_DESLIZAMIENTO = 220; // ms
+const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
 const HIGHLIGHT = {
   reachable: { fill: 0x50a0ff, alpha: 0.4, stroke: 0x9ccaff },
   target: { stroke: 0xff4040 },
@@ -83,6 +89,7 @@ export class IsoRenderer {
     app.stage.addChild(this.world);
     this.hover = new Graphics();
     this.world.addChild(this.hover);
+    app.ticker.add(this.tick);
 
     if (this.pending) this.render(this.pending);
   }
@@ -92,6 +99,7 @@ export class IsoRenderer {
     if (!this.app) return;
     this.app.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.app.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
+    this.app.ticker.remove(this.tick);
     this.app.destroy(true, { children: true });
     this.app = null;
   }
@@ -211,10 +219,16 @@ export class IsoRenderer {
   }
 
   drawUnits({ G }) {
-    const alive = new Set();
-    for (const unit of Object.values(G.units)) {
-      if (unit.hp <= 0 || unit.position === null || unit.position === undefined) continue;
-      alive.add(unit.id);
+    const alive = Object.values(G.units)
+      .filter(unit => unit.hp > 0 && unit.position !== null && unit.position !== undefined);
+    // Un move cambia de casilla a una sola unidad: si cambian varias a la vez (reinicio, panel de depuración)
+    // es un estado nuevo y las figuras se colocan sin deslizarse
+    const moved = alive.filter(unit => this.unitSprites.get(unit.id)?.cell !== undefined
+      && this.unitSprites.get(unit.id).cell !== unit.position);
+    const reappeared = alive.some(unit => !this.unitSprites.has(unit.id)) && this.unitSprites.size > 0;
+    const animate = moved.length === 1 && !reappeared && !prefersReducedMotion();
+
+    for (const unit of alive) {
       let sprite = this.unitSprites.get(unit.id);
       if (!sprite) {
         sprite = createUnitSprite(unit);
@@ -222,17 +236,53 @@ export class IsoRenderer {
         this.world.addChild(sprite.container);
       }
       const tile = this.tiles[unit.position];
-      sprite.container.position.set(tile.cx, tile.cy);
-      sprite.container.zIndex = depth(tile.x, tile.y) + 5;
+      const finalZ = depth(tile.x, tile.y) + 5;
+      if (sprite.cell !== unit.position) {
+        if (animate && sprite.cell !== undefined) {
+          // Parte de donde está dibujada (no de la casilla vieja): un estado nuevo a mitad de camino no salta
+          const from = this.tiles[sprite.cell];
+          const { x, y } = sprite.container.position;
+          sprite.slide = { fromX: x, fromY: y, toX: tile.cx, toY: tile.cy, start: performance.now(), finalZ };
+          // Durante el trayecto se pinta delante de ambas casillas para no quedar tapada por el terreno
+          sprite.container.zIndex = Math.max(depth(from.x, from.y), depth(tile.x, tile.y)) + 5;
+        } else {
+          sprite.slide = null;
+          sprite.container.position.set(tile.cx, tile.cy);
+          sprite.container.zIndex = finalZ;
+        }
+        sprite.cell = unit.position;
+      } else if (!sprite.slide) {
+        sprite.container.zIndex = finalZ;
+      }
       sprite.container.alpha = unit.hasActed ? 0.5 : 1;
       drawHpBar(sprite.hp, unit);
     }
+    const aliveIds = new Set(alive.map(unit => unit.id));
     for (const [id, sprite] of this.unitSprites) {
-      if (alive.has(id)) continue;
+      if (aliveIds.has(id)) continue;
       sprite.container.destroy({ children: true });
       this.unitSprites.delete(id);
     }
   }
+
+  // Avanza los deslizamientos activos en cada fotograma; sin ninguno, no hace nada
+  tick = () => {
+    const now = performance.now();
+    for (const sprite of this.unitSprites.values()) {
+      const { slide } = sprite;
+      if (!slide) continue;
+      const t = Math.min(1, (now - slide.start) / DURACION_DESLIZAMIENTO);
+      const k = easeOutCubic(t);
+      sprite.container.position.set(
+        slide.fromX + (slide.toX - slide.fromX) * k,
+        slide.fromY + (slide.toY - slide.fromY) * k,
+      );
+      if (t >= 1) {
+        sprite.container.zIndex = slide.finalZ;
+        sprite.slide = null;
+      }
+    }
+  };
 }
 
 const insetDiamond = (cx, cy, inset) => [
