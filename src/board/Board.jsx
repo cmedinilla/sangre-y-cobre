@@ -5,6 +5,7 @@ import { attackTargets, bestAttackFrom, currentRound, damageBreakdown, reachable
 import { describeAIMove, nextAIMove } from '../game/ai';
 import { actionDuration } from '../render/animations';
 import { BRIEFING, HISTORICAL_CONTEXT, getEpilogue } from '../content/historia';
+import { CHAPULTEPEC_MAP } from '../game/maps/chapultepec';
 import { Button, Command, CommandItem, Switch, Window, useSound } from '@bruceblay/materia-ui';
 import { Modal } from '../ui/Modal';
 import { IsoBoard } from './IsoBoard';
@@ -14,6 +15,11 @@ import { CombatLog } from './CombatLog';
 import { TurnBanner } from './TurnBanner';
 import { TurnToast } from './TurnToast';
 import { TutorialTip } from './TutorialTip';
+import { TitleScreen } from './TitleScreen';
+import { CreditsDialog, SettingsDialog } from './SettingsDialog';
+import { ConfirmDialog, PauseMenu } from './PauseMenu';
+import { EndScreen } from './EndScreen';
+import { battleSummary, endingHeadline } from './battleSummary';
 import { acknowledgeEvent, currentTip, initialTutorial, recordEvent } from './tutorial';
 import { loadTutorialEnabled, saveTutorialEnabled } from './tutorialStorage';
 import { startAudio } from '../audio/engine';
@@ -37,7 +43,10 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   // Estado local de la UI: unidad seleccionada, casilla bajo el cursor y ventana abierta
   const [selectedId, setSelectedId] = useState(null);
   const [hoverIndex, setHoverIndex] = useState(null);
-  const [dialog, setDialog] = useState('briefing'); // 'briefing' | 'historia' | null
+  // Ventana abierta: 'titulo' | 'briefing' | 'historia' | 'ajustes' | 'creditos' | 'pausa'
+  // | 'confirmar-reinicio' | 'confirmar-salida' | null. `returnTo` es la ventana a la que vuelve «Volver»
+  const [dialog, setDialog] = useState('titulo');
+  const [returnTo, setReturnTo] = useState(null);
   // Modo de juego: null hasta elegirlo en el informe; `ai` es el bando que controla la IA (null en dos jugadores)
   const [mode, setMode] = useState(null);
   // Move de la IA anunciado y todavía sin ejecutar: { G, next, announce }
@@ -52,7 +61,9 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const gameOver = Boolean(ctx.gameover);
   const aiPlayer = mode?.ai ?? null;
   const humanTurn = mode !== null && aiPlayer !== ctx.currentPlayer;
-  const aiTurn = mode !== null && aiPlayer === ctx.currentPlayer && !gameOver;
+  // Con la batalla en marcha, cualquier ventana abierta viene de la pausa: la IA y el tablero se detienen
+  const paused = mode !== null && !gameOver && dialog !== null;
+  const aiTurn = mode !== null && aiPlayer === ctx.currentPlayer && !gameOver && !paused;
 
   // La unidad seleccionada puede morir o dejar de ser válida tras un cambio de turno
   const selected = humanTurn && units[selectedId]?.player === ctx.currentPlayer && !units[selectedId].hasActed
@@ -71,13 +82,19 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const boardSelectedPosition = announce ? announce.position : selected?.position ?? null;
   const round = Math.min(currentRound(ctx), scenario.maxRounds);
 
+  // Escape: deselecciona; sin selección, con la batalla en marcha, abre la pausa. Si había una ventana
+  // abierta al pulsarlo, la cierra su propio diálogo (Radix) y aquí no se hace nada. Se escucha en captura en
+  // window para leer el DOM antes de que Radix cierre la ventana (si no, la pausa se reabriría al cerrarla)
+  const canPause = mode !== null && !gameOver && dialog === null;
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') setSelectedId(null);
+      if (event.key !== 'Escape' || document.querySelector('[role="dialog"]')) return;
+      if (selectedId !== null) setSelectedId(null);
+      else if (canPause) setDialog('pausa');
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [selectedId, canPause]);
 
   // Turno de la IA, un move por estado nuevo y en dos fases para que el jugador pueda seguirlo:
   // 1) tras una pausa decide el move y lo anuncia (o termina el turno si no queda nada);
@@ -111,7 +128,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const tutorialEvent = (event) => setTutorial(state => recordEvent(state, ctx.currentPlayer, event));
 
   const handleCellClick = (index) => {
-    if (gameOver || !humanTurn) return;
+    if (gameOver || !humanTurn || paused) return;
     const unit = units[cells[index]];
 
     // Clic en una unidad propia que aún puede actuar: seleccionarla (o deseleccionarla)
@@ -167,12 +184,47 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     setDialog(null);
   };
 
-  const handleRestart = () => {
+  // Revancha y «Reiniciar batalla»: desde el principio con el mismo modo, sin pasar por el informe
+  const restartBattle = () => {
+    startAudio();
+    reset();
+    setTutorial(initialTutorial());
+    setSelectedId(null);
+    setReturnTo(null);
+    setDialog(null);
+  };
+
+  // «Salir al menú» y «Menú principal»: descarta la partida; sin modo, la IA no juega y la música se calla
+  const exitToTitle = () => {
     reset();
     setTutorial(initialTutorial());
     setSelectedId(null);
     setMode(null);
-    setDialog('briefing');
+    setReturnTo(null);
+    setDialog('titulo');
+  };
+
+  // Abre una ventana secundaria recordando a dónde vuelve
+  const openFrom = (from, next) => {
+    setReturnTo(from);
+    setDialog(next);
+  };
+  const goBack = () => {
+    setDialog(returnTo);
+    setReturnTo(null);
+  };
+
+  const handleTitle = (option) => {
+    if (option === 'nueva') setDialog('briefing');
+    else openFrom('titulo', option);
+  };
+
+  const handlePause = (option) => {
+    if (option === 'continuar') setDialog(null);
+    else if (option === 'informe') openFrom('pausa', 'briefing');
+    else if (option === 'reiniciar') setDialog('confirmar-reinicio');
+    else if (option === 'salir') setDialog('confirmar-salida');
+    else openFrom('pausa', option);
   };
 
   const hoveredUnit = units[cells[hoverIndex]];
@@ -216,17 +268,18 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const pending = sideUnits.filter(unit => !unit.hasActed).length;
 
   const epilogue = gameOver ? getEpilogue(ctx.gameover) : null;
+  const headline = gameOver ? endingHeadline(ctx.gameover, aiPlayer, PLAYER_NAMES) : null;
+  const summary = gameOver ? battleSummary(G, round, CHAPULTEPEC_MAP.units) : null;
 
   // Menú de comandos estilo FF7: el valor queda en null para que cada clic vuelva a disparar la acción
   const handleCommand = (command) => {
     if (command === 'esperar') handleWait();
     else if (command === 'fin') handleEndTurn();
-    else if (command === 'informe') setDialog('briefing');
-    else if (command === 'historia') setDialog('historia');
+    else if (command === 'pausa' && canPause) setDialog('pausa');
   };
 
   return (
-    <div className="game">
+    <div className={dialog === 'titulo' ? 'game game--titulo' : 'game'}>
       <header className="game__header">
         <Window badge className="game__title">
           <h1>Sangre y Bronce: Chapultepec</h1>
@@ -294,8 +347,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
             <Command aria-label="Comandos" value={null} onValueChange={handleCommand}>
               <CommandItem value="esperar" disabled={!selected || gameOver}>Esperar</CommandItem>
               <CommandItem value="fin" disabled={gameOver || !humanTurn}>Fin de turno</CommandItem>
-              <CommandItem value="informe">Informe de misión</CommandItem>
-              <CommandItem value="historia">Contexto histórico</CommandItem>
+              <CommandItem value="pausa" disabled={!canPause}>Pausa</CommandItem>
             </Command>
           </Window>
 
@@ -315,11 +367,12 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
           title={BRIEFING.title}
           subtitle={BRIEFING.date}
           // El informe inicial no se cierra sin elegir modo (sin onClose, Escape no lo cierra)
-          onClose={mode ? () => setDialog(null) : undefined}
+          onClose={mode ? goBack : undefined}
           actions={mode ? (
-            <Button onClick={() => setDialog(null)} sound="confirm">Volver</Button>
+            <Button onClick={goBack} sound="confirm">Volver</Button>
           ) : (
             <>
+              <Button variant="ghost" sound="cancel" onClick={() => setDialog('titulo')}>Volver al menú</Button>
               <Button onClick={() => startBattle('1')} sound="confirm">{BRIEFING.modes['0']}</Button>
               <Button onClick={() => startBattle('0')} sound="confirm">{BRIEFING.modes['1']}</Button>
               <Button variant="ghost" onClick={() => startBattle(null)} sound="confirm">{BRIEFING.modes.both}</Button>
@@ -361,8 +414,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
       {dialog === 'historia' && (
         <Modal
           title={HISTORICAL_CONTEXT.title}
-          onClose={() => setDialog(null)}
-          actions={<Button variant="ghost" sound="cancel" onClick={() => setDialog(null)}>Volver</Button>}
+          onClose={goBack}
+          actions={<Button variant="ghost" sound="cancel" onClick={goBack}>Volver</Button>}
         >
           {HISTORICAL_CONTEXT.sections.map(section => (
             <div key={section.heading}>
@@ -373,17 +426,54 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
         </Modal>
       )}
 
+      {dialog === 'titulo' && <TitleScreen onSelect={handleTitle} />}
+
+      {dialog === 'ajustes' && (
+        <SettingsDialog
+          sound={sound.enabled}
+          onSound={sound.setEnabled}
+          music={musicEnabled}
+          onMusic={handleMusic}
+          tutorial={tutorialEnabled}
+          onTutorial={setTutorialPreference}
+          onClose={goBack}
+        />
+      )}
+
+      {dialog === 'creditos' && <CreditsDialog onClose={goBack} />}
+
+      {dialog === 'pausa' && <PauseMenu onSelect={handlePause} />}
+
+      {dialog === 'confirmar-reinicio' && (
+        <ConfirmDialog
+          title="Reiniciar batalla"
+          text="La batalla empezará otra vez desde la ronda 1, con el mismo bando. Se pierde lo jugado."
+          confirmLabel="Reiniciar"
+          onConfirm={restartBattle}
+          onCancel={() => setDialog('pausa')}
+        />
+      )}
+
+      {dialog === 'confirmar-salida' && (
+        <ConfirmDialog
+          title="Salir al menú"
+          text="Se descarta la partida y vuelves a la pantalla de título."
+          confirmLabel="Salir"
+          onConfirm={exitToTitle}
+          onCancel={() => setDialog('pausa')}
+        />
+      )}
+
       {gameOver && dialog === null && (
-        <Modal
-          title={epilogue.title}
-          subtitle={`Victoria: ${PLAYER_NAMES[ctx.gameover.winner]}`}
-          actions={<>
-            <Button variant="ghost" onClick={() => setDialog('historia')}>Contexto histórico</Button>
-            <Button onClick={handleRestart} sound="save">Jugar de nuevo</Button>
-          </>}
-        >
-          <p>{epilogue.body}</p>
-        </Modal>
+        <EndScreen
+          headline={headline}
+          epilogue={epilogue}
+          summary={summary}
+          playerNames={PLAYER_NAMES}
+          onRevancha={restartBattle}
+          onMenu={exitToTitle}
+          onHistoria={() => setDialog('historia')}
+        />
       )}
     </div>
   );

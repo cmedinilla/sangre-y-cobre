@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "team-level": {
+      "source": "Donchitos/Claude-Code-Game-Studios",
+      "commit": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/team-level/SKILL.md",
+      "computedHash": "6f2e7a8e220b5b9411eb5c5f670a5138007dcf1f46ddf295703def51ac0db159"
+    }
+  }
+}

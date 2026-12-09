@@ -91,6 +91,8 @@ src/
 │   ├── unitInfo.js         # Textos puros del panel y del pronóstico (probados en unitInfo.test.js)
 │   ├── tutorial.js         # Lógica pura del tutorial (qué consejo toca); tutorialStorage.js guarda la preferencia
 │   ├── TutorialTip.jsx     # Ventana del consejo del tutorial
+│   ├── TitleScreen.jsx, SettingsDialog.jsx, PauseMenu.jsx, EndScreen.jsx  # Título, ajustes y créditos, pausa, final
+│   ├── battleSummary.js    # Titular y resumen de la pantalla de final (puro, probado)
 │   └── IsoBoard.jsx        # Puente React ↔ Pixi (crea el renderizador una vez, le pasa cada estado)
 ├── render/
 │   ├── PixiCanvas.js       # IsoRenderer: solo dibuja; recibe estado con render() y emite clics/hover
@@ -101,7 +103,7 @@ src/
 │   ├── sprites.js          # Pixel art como capas de texto + tabla de colores por unidad
 │   ├── pixelCanvas.js      # Matriz de colores → <canvas> (con caché)
 │   └── UnitPortrait.jsx    # Retrato de unidad para el panel
-├── content/historia.js     # Informe de misión, contexto histórico y epílogos
+├── content/historia.js     # Informe de misión, contexto histórico, epílogos, título, créditos y textos del final
 ├── content/tutorial.js     # Consejos del tutorial de las primeras rondas
 ├── audio/                  # Audio sintetizado con Web Audio (sin archivos)
 │   ├── cues.js             # Qué efecto suena para cada G.lastAction y cuándo (puro, probado)
@@ -155,7 +157,8 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - Importa los componentes de `@bruceblay/materia-ui`; los estilos se cargan una vez en `main.jsx`.
 - `--mako-font-size` está bajado a 22 px en `src/index.css` (el valor por defecto, 32 px, no cabe en el panel).
 - Menú de comandos: `<Command value={null} onValueChange={...}>`. Con el valor fijo en `null`, cada clic vuelve a disparar la acción.
-- Diálogos: usa `Modal` de `src/ui/Modal.jsx`. Sin `onClose` no se pueden cerrar con Escape (lo usa la pantalla de fin de partida).
+- Diálogos: usa `Modal` de `src/ui/Modal.jsx`. Sin `onClose` no se pueden cerrar con Escape (lo usan el informe inicial y la pantalla de final). `className` añade estilos propios (`modal--victoria`, `modal--derrota`).
+- **Ventanas y flujo**: `Board.jsx` guarda una sola ventana abierta en `dialog` (`'titulo'`, `'briefing'`, `'historia'`, `'ajustes'`, `'creditos'`, `'pausa'`, `'confirmar-reinicio'`, `'confirmar-salida'` o `null`) y en `returnTo` a cuál vuelve «Volver». La demo empieza en `'titulo'` (el tablero sigue montado detrás, difuminado con `.game--titulo`). Con la batalla en marcha, cualquier ventana abierta viene de la pausa: `paused` detiene la IA (el anuncio pendiente espera) y bloquea el tablero. Escape se escucha en captura en `window`: deselecciona o abre la pausa, y no hace nada si ya hay un `[role="dialog"]` (lo cierra Radix). `restartBattle` (revancha, reiniciar) conserva `mode`; `exitToTitle` lo borra, lo que también calla la música.
 - Los sonidos de menú vienen de `SoundProvider` (controlado en `src/ui/SoundRoot.jsx`); «Sonido» y «Música» están en el encabezado y se recuerdan en `localStorage`.
 
 ### Audio
