@@ -19,4 +19,4 @@
 
 - [x] 4.1 Actualizar `BRIEFING.controls` si cambia cómo se juega, la sección de UI de `AGENTS.md` (modo y efecto de la IA en `Board.jsx`) y marcar `[x]` "Modo un jugador" de M3 en `ROADMAP.md`; verificar leyendo el diff.
 - [x] 4.2 Verificación final: `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate` pasan; reportar cualquier fallo tal cual.
-- [ ] 4.3 Archivar el cambio con `openspec-archive-change` (crea `modo-de-juego` y actualiza "Ventanas de la partida" en `interaccion-del-tablero`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
+- [x] 4.3 Archivar el cambio con `openspec-archive-change` (crea `modo-de-juego` y actualiza "Ventanas de la partida" en `interaccion-del-tablero`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
