@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "sim": "node scripts/simulate.mjs",
     "spec:validate": "openspec validate --all --strict --no-interactive",
     "spec:closed": "node scripts/check-openspec-closed.mjs && openspec validate --archived --no-interactive"
   },

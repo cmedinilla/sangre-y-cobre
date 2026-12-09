@@ -2,27 +2,30 @@
 // El cerro de Chapultepec, 13 de septiembre de 1847.
 // La fila 0 es la cima (el Castillo); la última fila es el pie del cerro, por donde llega EEUU.
 
-// Leyenda: c = castillo, # = muro, = = rampa, b = bosque, . = planicie, r = peñasco
+// Leyenda: c = castillo, # = muro, = = rampa, b = bosque, . = planicie, r = peñasco.
+// Rampa principal (zigzag hasta la puerta) y rampa del flanco este (x = 9, hasta el pie de los muros).
+// El bosque junto a la puerta da cobertura a quien la asalta
 const TERRAIN_ROWS = [
   'rcccccccccrr',
   'rcccccccccrr',
   'rcccccccccrr',
   'r####==###rr',
-  'rb...==..bbr',
-  'bb..b==...br',
-  'b...==...bbr',
-  'bb.==..b..b.',
-  'b..==..bb...',
-  '.b.==...b...',
-  '..b.==..b...',
-  '....==......',
+  'rb..b==b.bbr',
+  'bb..b==b.=br',
+  'b....==..=br',
+  'bb.==..b.=b.',
+  'b..==..bb=..',
+  '.b.==...b=..',
+  '..b.==..b=..',
+  '....==...=..',
   '..b..==..b..',
   '......==....',
   '............',
   '............',
 ];
 
-// Altura de cada casilla (0-4). Cada franja sube un nivel: solo se puede subir de uno en uno
+// Altura de cada casilla (0-4). Cada franja sube un nivel; entre franjas hay acantilado y solo se cruza
+// por las rampas (o por los muros, con escalas)
 const ELEVATION_ROWS = [
   '444444444444',
   '444444444444',
@@ -54,8 +57,8 @@ export const CHAPULTEPEC_MAP = {
   maxRounds: 12,
   // [id, tipo, jugador, x, y]
   units: [
-    ['mex_art_1', 'artilleria',   '0', 3, 1],
-    ['mex_art_2', 'artilleria',   '0', 8, 1],
+    ['mex_art_1', 'artilleria',   '0', 4, 1],
+    ['mex_art_2', 'artilleria',   '0', 7, 1],
     ['mex_cad_1', 'cadete',       '0', 4, 2],
     ['mex_cad_2', 'cadete',       '0', 5, 2],
     ['mex_cad_3', 'cadete',       '0', 7, 2],

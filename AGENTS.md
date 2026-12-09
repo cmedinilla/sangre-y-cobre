@@ -67,6 +67,7 @@ npm run lint                       # ESLint
 npm run build                      # build de producción en dist/
 npm run spec:validate              # valida specs y cambios de OpenSpec (modo estricto)
 npm run spec:closed                # falla si hay cambios de OpenSpec sin archivar (lo usa CI)
+npm run sim                        # simula partidas y mide el balance del nivel (--json para comparar)
 node scripts/render-sprites.mjs    # regenera docs/art/unidades.png tras cambiar sprites o paleta
 node scripts/render-sprites.mjs --check   # verifica que la lámina esté al día (lo usa CI)
 ```
@@ -79,11 +80,12 @@ Para probar el build como en GitHub Pages: `BASE_PATH=/sangre-y-cobre/ npm run b
 src/
 ├── game/                   # Lógica pura (sin React ni DOM). Aquí viven las reglas.
 │   ├── ChapultepecGame.js  # Definición boardgame.io: setup, turnos, moves (moveUnit, attack, wait), endIf
-│   ├── rules.js            # TERRAIN, movimiento (Dijkstra) y ruta (movePath), alcance, línea de visión, daño, victoria
+│   ├── rules.js            # TERRAIN, movimiento (Dijkstra; entre alturas solo por rampa o muro) y ruta (movePath), alcance, línea de visión, daño, victoria
 │   ├── grid.js             # index ↔ (x, y), vecinos ortogonales, distancia Manhattan, Bresenham
 │   ├── units.js            # Plantillas de unidades: los valores de balance viven aquí
-│   ├── ai.js               # IA de utilidad: chooseAction(G, jugador) propone la siguiente acción (pura, determinista)
-│   ├── maps/chapultepec.js # Mapa 12 × 16: terreno y elevación en texto, unidades iniciales, objetivos
+│   ├── ai.js               # IA de utilidad: chooseAction(G, jugador) propone la siguiente acción (pura, determinista; avanza por costo de ruta)
+│   ├── simulation.js       # Balance: partidas completas sin interfaz (motor real + IA), mapa de amenaza y cobertura; lo usa `npm run sim`
+│   ├── maps/chapultepec.js # Mapa 12 × 16: terreno y elevación en texto, unidades iniciales, objetivos (spec mapa-chapultepec; pruebas en chapultepec.test.js)
 │   └── *.test.js, testUtils.js  # makeState() crea estados pequeños para probar reglas
 ├── board/
 │   ├── Board.jsx           # Tablero de boardgame.io: estado de la UI (selección, modo, turno de la IA), menú y diálogos
@@ -118,6 +120,7 @@ src/
 ├── main.jsx                # Monta la app con SoundProvider y los estilos de Materia UI
 └── App.jsx                 # Cliente boardgame.io (debug solo en desarrollo)
 scripts/render-sprites.mjs  # Genera la lámina de sprites de docs/art/
+scripts/simulate.mjs        # Informe de balance de Chapultepec (`npm run sim`)
 openspec/                   # Specs (comportamiento actual) y cambios planeados (OpenSpec)
 .agents/skills/             # Skills de OpenSpec (enlazados desde .claude/skills/)
 .github/workflows/          # ci.yml (checks de PR) y pages.yml (despliegue)
@@ -129,7 +132,8 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - **Los moves validan todo** y devuelven `INVALID_MOVE` si la acción no es legal. La UI solo propone.
 - **El tablero es un array 1D** indexado por fila: `index = y * width + x`. Usa `grid.js` para convertir.
 - **Estado del juego (`G`)**: `cells` (id de unidad o `null` por casilla), `units` (por id; las muertas se borran con `delete`), `terrain`, `elevation`, `map`, `ladders` (índice → jugador), `scenario` (`objectives`, `maxRounds`), `log` (entradas `{ id, kind: 'ronda' | 'ataque' | 'caida' | 'escala', player, text }`, la más nueva primero, máximo 30; el `id` crece siempre y sirve de clave en React), `lastAction` (la última acción válida para animarla: `{ id, type: 'move', unitId, path }`, `{ id, type: 'attack', unitId, targetId, targetPosition, damage, killed }` o `{ id, type: 'wait', unitId }`; `null` al empezar).
-- **Balance** en `units.js` y en las constantes de `rules.js`, no en el estado.
+- **Acantilados**: una unidad solo cambia de altura (subiendo o bajando) entre dos casillas de rampa o entrando o saliendo de un muro; cualquier otro desnivel es infranqueable. En pruebas con `makeState()`, una subida necesita `terrain: 'rampa'` en las dos casillas.
+- **Balance** en `units.js` y en las constantes de `rules.js`, no en el estado. Para medir el efecto de un cambio de balance o del mapa, compara `npm run -s sim -- --json` antes y después. Revisión del nivel: [`design/levels/castillo-de-chapultepec.md`](design/levels/castillo-de-chapultepec.md).
 - **Pruebas**: toda regla nueva lleva prueba en `src/game/*.test.js` usando `makeState()` de `testUtils.js`. La lógica pura de render y arte también se prueba (`iso.test.js`, `sprites.test.js`).
 - **React Compiler**: lee las dependencias de los handlers en cada render. Usa encadenamiento opcional (`selected?.id`) en handlers que pueden ejecutarse sin selección (ver el comentario en `Board.jsx`).
 

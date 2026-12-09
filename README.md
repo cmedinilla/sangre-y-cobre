@@ -39,6 +39,7 @@ To run this POC locally, follow these steps:
    npm install
    npm run dev   # servidor de desarrollo
    npm test      # pruebas de las reglas (Vitest)
+   npm run sim   # balance simulation (AI vs AI, threat map)
    ```
 ### Roadmap & Features
 See [ROADMAP.md](ROADMAP.md) for the full task list toward the Kickstarter demo.

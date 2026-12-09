@@ -51,6 +51,8 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 - [x] Objetivos asimétricos con contador de turnos.
 - [x] Informe de misión antes de la batalla y epílogo histórico al terminar.
 - [x] Sección de "Contexto histórico" dentro del juego.
+- [x] Simulación de balance (`npm run sim`): partidas IA contra IA y contra un bando pasivo, mapa de amenaza y cobertura de la artillería. Revisión del nivel en [design/levels/castillo-de-chapultepec.md](design/levels/castillo-de-chapultepec.md).
+- [x] Rampas y acantilados en Chapultepec: solo se cambia de altura por las rampas (o los muros con escalas), segunda rampa por el flanco este, artillería que cubre la ladera, bosque junto a la puerta y la IA avanzando por ruta. Pendiente: probarlo con partidas humanas.
 
 ## M3 — IA enemiga
 

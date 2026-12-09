@@ -151,6 +151,24 @@ describe('IA de utilidad: puntuación', () => {
     expect(distance(action.moveTo, at(G, 4, 0), G.map.width)).toBe(5);
   });
 
+  it('rodea un acantilado hacia la rampa aunque se aleje en línea recta del objetivo', () => {
+    // La fila 0 está un nivel más arriba y solo se sube por la rampa de la columna 0.
+    // El objetivo (4,0) queda justo encima de (4,1), pero desde ahí no hay subida
+    const G = makeState({
+      width: 5, height: 3,
+      objectives: [[4, 0]],
+      units: [['us', 'infanteriaUs', '1', 3, 2]],
+      overrides: {
+        '0,0': { terrain: 'rampa', elevation: 1 }, '1,0': { elevation: 1 }, '2,0': { elevation: 1 },
+        '3,0': { elevation: 1 }, '4,0': { elevation: 1 }, '0,1': { terrain: 'rampa' },
+      },
+    });
+    const action = chooseAction(G, '1');
+    expect(action.targetId).toBeNull();
+    // Movimiento 3 desde (3,2): (0,2) y (1,1) quedan a 7 puntos del objetivo por la rampa; (4,1), a 10
+    expect([at(G, 0, 2), at(G, 1, 1)]).toContain(action.moveTo);
+  });
+
   it('EEUU toma la casilla objetivo aunque pueda rematar a alguien', () => {
     const G = makeState({
       width: 3, height: 2,

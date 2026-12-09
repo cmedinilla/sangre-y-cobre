@@ -4,15 +4,16 @@
 // Es pura y determinista: no muta G ni usa azar. Decide una acción a la vez; quien la llama
 // despacha los moves y vuelve a pedir acción con el estado nuevo.
 
-import { distance } from './grid';
-import { ATTACKER, DEFENDER, attackTargets, canAttack, computeDamage, reachableCells, unitsOf, withUnitAt } from './rules';
+import { neighbors } from './grid';
+import { ATTACKER, DEFENDER, attackTargets, canAttack, computeDamage, reachableCells, stepCost, unitsOf, withUnitAt } from './rules';
 
 // Pesos de la función de utilidad (balance de la IA)
 export const BONO_ELIMINAR = 3;
 // Peso del daño que podría recibir la unidad, por bando. México defiende y conserva sus tropas;
 // EEUU asalta y acepta bajas: con cualquier peso > 0 su infantería no cruzaba la puerta del Castillo
 export const PESO_RIESGO = { [DEFENDER]: 1, [ATTACKER]: 0 };
-// Solo desempata: multiplicado por la distancia máxima del mapa queda por debajo de 1 punto de daño
+// Solo desempata: multiplicado por el costo de ruta al objetivo (como mucho SIN_RUTA = 99) queda por debajo
+// de 1 punto de daño
 export const PESO_AVANCE = 0.01;
 
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -48,10 +49,32 @@ const threatsAt = (G, unit, cell, threats) => {
   });
 };
 
-const advanceScore = (G, cell) => {
-  const { objectives } = G.scenario;
-  if (objectives.length === 0) return 0;
-  return -Math.min(...objectives.map(index => distance(cell, index, G.map.width)));
+// Costo que se le asigna a una casilla sin ruta hasta el objetivo: peor que cualquier ruta real del mapa
+const SIN_RUTA = 99;
+
+// Costo de la ruta más barata de cada casilla al objetivo más cercano, con las reglas de movimiento de `unit`
+// y sin contar a las demás unidades: Dijkstra hacia atrás desde las casillas objetivo.
+// Así la IA rodea los acantilados hasta la rampa en vez de buscar la línea recta
+const objectiveCosts = (G, unit) => {
+  const costs = new Map(G.scenario.objectives.map(index => [index, 0]));
+  const frontier = G.scenario.objectives.map(index => [index, 0]);
+  while (frontier.length > 0) {
+    frontier.sort((a, b) => a[1] - b[1]);
+    const [current, spent] = frontier.shift();
+    if (spent > costs.get(current)) continue;
+    for (const from of neighbors(current, G.map.width, G.map.height)) {
+      const total = spent + stepCost(G, unit, from, current);
+      if (!Number.isFinite(total) || (costs.has(from) && costs.get(from) <= total)) continue;
+      costs.set(from, total);
+      frontier.push([from, total]);
+    }
+  }
+  return costs;
+};
+
+const advanceScore = (G, cell, costs) => {
+  if (G.scenario.objectives.length === 0) return 0;
+  return -(costs.get(cell) ?? SIN_RUTA);
 };
 
 // Todas las opciones de una unidad con su utilidad, en orden estable
@@ -61,6 +84,7 @@ export const unitOptions = (G, unitId, threats = enemyThreats(G, G.units[unitId]
     ? [unit.position]
     : [unit.position, ...reachableCells(G, unitId).sort((a, b) => a - b)];
   const options = [];
+  const costs = objectiveCosts(G, unit);
 
   for (const cell of cells) {
     const moveTo = cell === unit.position ? null : cell;
@@ -69,7 +93,7 @@ export const unitOptions = (G, unitId, threats = enemyThreats(G, G.units[unitId]
     const threatList = threatsAt(G, moved, cell, threats);
     const totalRisk = threatList.reduce((sum, t) => sum + t.damage, 0);
     const winsGame = unit.player === ATTACKER && G.scenario.objectives.includes(cell);
-    const advance = PESO_AVANCE * advanceScore(G, cell);
+    const advance = PESO_AVANCE * advanceScore(G, cell, costs);
 
     const targets = attackTargets(H, unitId).sort();
     for (const targetId of [null, ...targets]) {
