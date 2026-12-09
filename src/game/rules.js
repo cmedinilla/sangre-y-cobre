@@ -102,14 +102,42 @@ export const canAttack = (G, attackerId, targetId) => {
 export const attackTargets = (G, attackerId) =>
   Object.keys(G.units).filter(targetId => canAttack(G, attackerId, targetId));
 
-// Daño determinista: ataque + base + ventaja de altura - defensa - cobertura (mínimo 1)
-export const computeDamage = (G, attackerId, targetId) => {
+// Términos del daño determinista: ataque + base + ventaja de altura - defensa - cobertura (mínimo 1).
+// Es la única fuente del daño: el ataque y el pronóstico de la interfaz salen de aquí
+export const damageBreakdown = (G, attackerId, targetId) => {
   const attacker = G.units[attackerId];
   const target = G.units[targetId];
-  const heightDiff = G.elevation[attacker.position] - G.elevation[target.position];
-  const heightBonus = Math.sign(heightDiff);
+  const height = Math.sign(G.elevation[attacker.position] - G.elevation[target.position]);
   const cover = TERRAIN[G.terrain[target.position]].cover;
-  return Math.max(1, attacker.attack + BASE_DAMAGE + heightBonus - target.defense - cover);
+  const terms = { attack: attacker.attack, base: BASE_DAMAGE, height, defense: target.defense, cover };
+  return { ...terms, total: Math.max(1, terms.attack + terms.base + terms.height - terms.defense - terms.cover) };
+};
+
+export const computeDamage = (G, attackerId, targetId) => damageBreakdown(G, attackerId, targetId).total;
+
+// Estado hipotético con la unidad en `cell` (moverse cuenta como `hasMoved`); no toca G
+export const withUnitAt = (G, unitId, cell) => {
+  const unit = G.units[unitId];
+  const moved = { ...unit, position: cell, hasMoved: unit.hasMoved || cell !== unit.position };
+  return { ...G, units: { ...G.units, [unitId]: moved } };
+};
+
+// Mejor casilla alcanzable desde donde atacar a un objetivo que hoy no está a tiro: más daño y, si empatan,
+// menos pasos (el resto del empate, por índice). null si la unidad ya se movió, ya lo tiene a tiro o no llega
+export const bestAttackFrom = (G, unitId, targetId) => {
+  const unit = G.units[unitId];
+  if (!unit || !G.units[targetId] || unit.hasMoved || canAttack(G, unitId, targetId)) return null;
+  let best = null;
+  for (const cell of reachableCells(G, unitId).sort((a, b) => a - b)) {
+    const H = withUnitAt(G, unitId, cell);
+    if (!canAttack(H, unitId, targetId)) continue;
+    const breakdown = damageBreakdown(H, unitId, targetId);
+    const steps = movePath(G, unitId, cell).length - 1;
+    if (!best || breakdown.total > best.breakdown.total || (breakdown.total === best.breakdown.total && steps < best.steps)) {
+      best = { cell, breakdown, steps };
+    }
+  }
+  return best && { cell: best.cell, breakdown: best.breakdown };
 };
 
 export const unitsOf = (G, player) => Object.values(G.units).filter(unit => unit.player === player);

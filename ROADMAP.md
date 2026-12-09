@@ -62,11 +62,11 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 - [x] Integrar PixiJS en `src/render/PixiCanvas.js` con vista **isométrica**.
 - [x] Dirección de arte definida (pixel art o pintado a mano), paleta, uniformes de época y retratos de unidades. → [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)
 - [x] Animaciones de mover, atacar, recibir daño y morir; números flotantes de daño.
-- [ ] Interfaz de juego en React:
-  - [ ] Panel de la unidad seleccionada.
-  - [ ] Pronóstico de ataque ("70% / 4 de daño").
-  - [ ] Indicador de turno.
-  - [ ] Registro de combate.
+- [x] Interfaz de juego en React:
+  - [x] Panel de la unidad seleccionada (estado en el turno, altura y cobertura de su casilla).
+  - [x] Pronóstico de ataque exacto con desglose ("-4 HP: ataque 4 + base 2 − defensa 2", vida antes → después), también desde la mejor casilla a la que podría moverse.
+  - [x] Indicador de turno (unidades por actuar y aviso al cambiar de turno).
+  - [x] Registro de combate (por bando, rondas como separadores, caídas y escalas destacadas).
 - [ ] Tutorial integrado en los primeros 2–3 turnos.
 - [ ] Audio: música de época (marchas, guitarra) y efectos de mosquete y cañón.
 - [ ] Menú principal, pausa y pantallas de victoria y derrota.

@@ -1,20 +1,20 @@
 // src/board/Board.jsx
 import { useEffect, useState } from 'react';
 import { PLAYER_NAMES } from '../game/ChapultepecGame';
-import { TERRAIN, attackTargets, computeDamage, currentRound, reachableCells } from '../game/rules';
+import { attackTargets, bestAttackFrom, currentRound, damageBreakdown, reachableCells } from '../game/rules';
 import { describeAIMove, nextAIMove } from '../game/ai';
 import { actionDuration } from '../render/animations';
 import { BRIEFING, HISTORICAL_CONTEXT, getEpilogue } from '../content/historia';
-import {
-  Alert, AlertDescription, AlertTitle, Badge, Banner, Button, Command, CommandItem,
-  Gauge, StatTable, Switch, Window, useSound,
-} from '@bruceblay/materia-ui';
+import { Button, Command, CommandItem, Switch, Window, useSound } from '@bruceblay/materia-ui';
 import { Modal } from '../ui/Modal';
 import { IsoBoard } from './IsoBoard';
-import { UnitPortrait } from '../art/UnitPortrait';
+import { UnitPanel } from './UnitPanel';
+import { Forecast } from './Forecast';
+import { CombatLog } from './CombatLog';
+import { TurnBanner } from './TurnBanner';
+import { TurnToast } from './TurnToast';
 import './Board.css';
 
-const SIDE_LABELS = { '0': 'México (Defensores)', '1': 'EEUU (Atacantes)' };
 const RIVAL = { '0': '1', '1': '0' };
 
 // Ritmo del turno de la IA (ms): pausa antes de su primera acción, tiempo que se ve el anuncio
@@ -26,7 +26,7 @@ const PAUSA_ENTRE_ACCIONES = 450;
 const MARGEN_TRAS_ANIMACION = 120;
 
 export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
-  const { cells, units, terrain, elevation, ladders, scenario } = G;
+  const { cells, units, scenario } = G;
 
   // Estado local de la UI: unidad seleccionada, casilla bajo el cursor y ventana abierta
   const [selectedId, setSelectedId] = useState(null);
@@ -145,23 +145,26 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
   const hoveredUnit = units[cells[hoverIndex]];
   const announcedTarget = announce?.targetId != null ? units[announce.targetId] : null;
+
+  // Pronóstico: enemigo a tiro bajo el cursor; si no, desde la mejor casilla a la que podría moverse
+  // (solo informativo: el tablero marca esa casilla); y en el turno de la IA, el de su ataque anunciado
   let forecast = null;
+  let previewPosition = null;
   if (selected && hoveredUnit && targets.includes(hoveredUnit.id)) {
-    forecast = { attacker: selected, target: hoveredUnit, damage: computeDamage(G, selected.id, hoveredUnit.id) };
+    forecast = { attacker: selected, target: hoveredUnit, breakdown: damageBreakdown(G, selected.id, hoveredUnit.id) };
+  } else if (selected && hoveredUnit && hoveredUnit.player !== selected.player) {
+    const best = bestAttackFrom(G, selected.id, hoveredUnit.id);
+    if (best) {
+      forecast = { attacker: selected, target: hoveredUnit, breakdown: best.breakdown, fromMove: true };
+      previewPosition = best.cell;
+    }
   } else if (announcedUnit && announcedTarget) {
-    // Anuncio de un ataque de la IA: el mismo pronóstico que vería el jugador
-    forecast = { attacker: announcedUnit, target: announcedTarget, damage: computeDamage(G, announcedUnit.id, announcedTarget.id) };
+    forecast = { attacker: announcedUnit, target: announcedTarget, breakdown: damageBreakdown(G, announcedUnit.id, announcedTarget.id) };
   }
   const inspected = hoveredUnit ?? selected ?? announcedUnit;
 
-  const describeTile = (index) => {
-    const extras = [
-      scenario.objectives.includes(index) && 'objetivo',
-      ladders[index] !== undefined && 'escala',
-    ].filter(Boolean);
-    return `${TERRAIN[terrain[index]].label} · altura ${elevation[index]}${extras.length ? ` · ${extras.join(', ')}` : ''}`;
-  };
-
+  const sideUnits = Object.values(units).filter(unit => unit.player === ctx.currentPlayer);
+  const pending = sideUnits.filter(unit => !unit.hasActed).length;
 
   const epilogue = gameOver ? getEpilogue(ctx.gameover) : null;
 
@@ -179,12 +182,14 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
         <Window badge className="game__title">
           <h1>Sangre y Bronce: Chapultepec</h1>
         </Window>
-        <Banner className={`turn-banner turn-banner--p${ctx.currentPlayer}`}>
-          <span className="mako-label">Ronda</span>
-          <span className="mako-num">{round}/{scenario.maxRounds}</span>
-          <span>{SIDE_LABELS[ctx.currentPlayer]}</span>
-          {aiTurn && <span className="turn-banner__ai">IA jugando…</span>}
-        </Banner>
+        <TurnBanner
+          round={round}
+          maxRounds={scenario.maxRounds}
+          player={ctx.currentPlayer}
+          pending={pending}
+          total={sideUnits.length}
+          aiTurn={aiTurn}
+        />
         <div className="game__sound">
           <span className="mako-label">Sonido</span>
           <Switch
@@ -199,11 +204,13 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
       <div className="game__layout">
         <Window flush className="board-frame">
+          <TurnToast turnKey={ctx.turn} round={round} player={ctx.currentPlayer} active={mode !== null && !gameOver} />
           <IsoBoard
             G={G}
             reachable={boardReachable}
             targets={boardTargets}
             selectedPosition={boardSelectedPosition}
+            previewPosition={previewPosition}
             onCellClick={handleCellClick}
             onCellHover={setHoverIndex}
             onCancel={() => setSelectedId(null)}
@@ -212,55 +219,10 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
         <aside className="panel">
           <Window className="panel__section">
-            <h2 className="mako-label">Unidad</h2>
-            {inspected ? (
-              <>
-                <div className="unit-card">
-                  <UnitPortrait
-                    type={inspected.type}
-                    player={inspected.player}
-                    label={`Retrato: ${inspected.name}`}
-                  />
-                  <div className="unit-card__info">
-                    <p className="unit-name">{inspected.name}</p>
-                    <Badge variant={inspected.player === '0' ? 'cyan' : 'yellow'}>
-                      {PLAYER_NAMES[inspected.player]}
-                    </Badge>
-                  </div>
-                </div>
-                <Gauge variant="hp" label="HP" value={inspected.hp} max={inspected.maxHp} />
-                <StatTable
-                  className="stats"
-                  rows={[
-                    { label: 'Ataque', value: inspected.attack },
-                    { label: 'Defensa', value: inspected.defense },
-                    { label: 'Movimiento', value: inspected.movement },
-                    {
-                      label: 'Alcance',
-                      value: inspected.minRange > 1 ? `${inspected.minRange}-${inspected.range}` : inspected.range,
-                    },
-                  ]}
-                />
-                <p className="muted">{describeTile(inspected.position)}</p>
-              </>
-            ) : (
-              <p className="muted">Selecciona una unidad.</p>
-            )}
-            {hoverIndex !== null && !hoveredUnit && (
-              <p className="muted">Casilla: {describeTile(hoverIndex)}</p>
-            )}
+            <UnitPanel G={G} unit={inspected} hoverIndex={hoverIndex} currentPlayer={ctx.currentPlayer} />
           </Window>
 
-          {forecast && (
-            <Alert variant="destructive" compact className="forecast">
-              <AlertTitle>Pronóstico</AlertTitle>
-              <AlertDescription>
-                {forecast.attacker.name} → {forecast.target.name}:{' '}
-                <span className="mako-red">-{forecast.damage} HP</span>
-                {forecast.damage >= forecast.target.hp && ' (eliminado)'}
-              </AlertDescription>
-            </Alert>
-          )}
+          {forecast && <Forecast {...forecast} />}
 
           <Window className="panel__section panel__menu">
             <Command aria-label="Comandos" value={null} onValueChange={handleCommand}>
@@ -277,10 +239,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
           </Window>
 
           <Window className="panel__section">
-            <h2 className="mako-label">Registro</h2>
-            <ol className="log mako-scroll">
-              {G.log.map((entry, i) => <li key={G.log.length - i}>{entry}</li>)}
-            </ol>
+            <CombatLog entries={G.log} />
           </Window>
         </aside>
       </div>
