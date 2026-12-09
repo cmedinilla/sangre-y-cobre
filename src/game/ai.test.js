@@ -88,7 +88,6 @@ describe('IA de utilidad: puntuación', () => {
         ['cad', 'cadete', '0', 2, 1],
       ],
     });
-    G.units.tir.player = '0';
     const here = unitOptions(G, 'us').filter(option => option.moveTo === null && option.targetId !== null);
     const best = here.reduce((a, b) => (b.utility > a.utility ? b : a));
     expect(best.targetId).toBe('tir');
@@ -108,14 +107,36 @@ describe('IA de utilidad: puntuación', () => {
     expect(chooseAction(G, '1')).toEqual({ unitId: 'us', moveTo: null, targetId: 'b' });
   });
 
-  it('elige la casilla menos expuesta entre dos que permiten el mismo ataque', () => {
-    // El tirador puede disparar a la artillería desde (5,0) o desde (7,0);
-    // en (5,0) la artillería lo alcanza, en (7,0) está dentro de su distancia mínima
+  it('México elige la casilla menos expuesta entre dos que permiten el mismo ataque', () => {
+    // El tirador puede disparar al cañón desde (5,0) o desde (7,0);
+    // en (5,0) el cañón lo alcanza, en (7,0) está dentro de su distancia mínima
     const G = makeState({
       width: 9, height: 1,
-      units: [['us', 'tirador', '1', 5, 0], ['art', 'artilleria', '0', 8, 0]],
+      units: [['mx', 'tirador', '0', 5, 0], ['art', 'artilleria', '1', 8, 0]],
     });
-    expect(chooseAction(G, '1')).toEqual({ unitId: 'us', moveTo: at(G, 7, 0), targetId: 'art' });
+    expect(chooseAction(G, '0')).toEqual({ unitId: 'mx', moveTo: at(G, 7, 0), targetId: 'art' });
+  });
+
+  // Atacar al cadete desde (4,0) hace 2 de daño pero expone a la unidad a 7 de daño (cadete y una línea);
+  // retirarse a (0,0) la deja fuera del alcance de todos
+  const exposedAttack = (attacker, defender) => makeState({
+    width: 8, height: 1,
+    units: [
+      ['u', 'infanteriaUs', attacker, 2, 0],
+      ['cad', 'cadete', defender, 5, 0],
+      ['lin1', 'infanteriaMx', defender, 6, 0],
+      ['lin2', 'infanteriaMx', defender, 7, 0],
+    ],
+  });
+
+  it('EEUU asalta aunque quede expuesto', () => {
+    const G = exposedAttack('1', '0');
+    expect(chooseAction(G, '1')).toEqual({ unitId: 'u', moveTo: at(G, 4, 0), targetId: 'cad' });
+  });
+
+  it('México no se expone en vano', () => {
+    const G = exposedAttack('0', '1');
+    expect(chooseAction(G, '0')).toEqual({ unitId: 'u', moveTo: at(G, 0, 0), targetId: null });
   });
 
   it('sin enemigos al alcance avanza hacia la casilla objetivo', () => {

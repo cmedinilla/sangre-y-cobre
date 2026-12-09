@@ -5,11 +5,13 @@
 // despacha los moves y vuelve a pedir acción con el estado nuevo.
 
 import { distance } from './grid';
-import { ATTACKER, attackTargets, canAttack, computeDamage, reachableCells, unitsOf } from './rules';
+import { ATTACKER, DEFENDER, attackTargets, canAttack, computeDamage, reachableCells, unitsOf } from './rules';
 
 // Pesos de la función de utilidad (balance de la IA)
 export const BONO_ELIMINAR = 3;
-export const PESO_RIESGO = 1;
+// Peso del daño que podría recibir la unidad, por bando. México defiende y conserva sus tropas;
+// EEUU asalta y acepta bajas: con cualquier peso > 0 su infantería no cruzaba la puerta del Castillo
+export const PESO_RIESGO = { [DEFENDER]: 1, [ATTACKER]: 0 };
 // Solo desempata: multiplicado por la distancia máxima del mapa queda por debajo de 1 punto de daño
 export const PESO_AVANCE = 0.01;
 
@@ -84,7 +86,7 @@ export const unitOptions = (G, unitId, threats = enemyThreats(G, G.units[unitId]
       }
       const utility = winsGame
         ? Infinity
-        : dealt + (kills ? BONO_ELIMINAR : 0) - PESO_RIESGO * risk + advance;
+        : dealt + (kills ? BONO_ELIMINAR : 0) - PESO_RIESGO[unit.player] * risk + advance;
       options.push({ unitId, moveTo, targetId, utility });
     }
   }

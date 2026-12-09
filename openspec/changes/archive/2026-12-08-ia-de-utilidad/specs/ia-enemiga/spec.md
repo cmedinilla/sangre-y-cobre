@@ -22,7 +22,7 @@ Para cada unidad del bando que aún no ha actuado, la IA SHALL considerar todas 
 - **THEN** la IA no le propone moverse y atacar en la misma acción
 
 ### Requirement: Utilidad de daño hecho menos daño recibido
-La utilidad de una opción SHALL ser el daño que hace el ataque (sin superar la vida del objetivo, con un bono si lo elimina) menos el daño que los enemigos podrían hacer a la unidad en esa casilla en su siguiente turno. La IA MUST elegir la opción de mayor utilidad entre todas las unidades disponibles.
+La utilidad de una opción SHALL ser el daño que hace el ataque (sin superar la vida del objetivo, con un bono si lo elimina) menos el daño que los enemigos podrían hacer a la unidad en esa casilla en su siguiente turno, multiplicado por el peso de riesgo de su bando. La IA MUST elegir la opción de mayor utilidad entre todas las unidades disponibles.
 
 #### Scenario: Preferir el golpe más fuerte
 - **WHEN** una unidad puede atacar a dos enemigos y uno recibe más daño
@@ -33,8 +33,19 @@ La utilidad de una opción SHALL ser el daño que hace el ataque (sin superar la
 - **THEN** la IA prefiere eliminarlo antes que hacer el mismo daño a otro enemigo que sobrevive
 
 #### Scenario: Evitar la exposición
-- **WHEN** dos casillas permiten el mismo ataque y en una de ellas más enemigos pueden alcanzar a la unidad
+- **WHEN** una unidad de México tiene dos casillas que permiten el mismo ataque y en una de ellas más enemigos pueden alcanzarla
 - **THEN** la IA elige la casilla menos expuesta
+
+### Requirement: Peso del riesgo por bando
+El peso del riesgo SHALL depender del bando: México, que defiende, MUST pesar el daño que podría recibir; EEUU, que asalta, MUST NOT tenerlo en cuenta, de modo que acepta bajas para atacar y avanzar hacia el Castillo.
+
+#### Scenario: EEUU asalta aunque quede expuesto
+- **WHEN** una unidad de EEUU puede atacar a un enemigo desde una casilla donde varios defensores la alcanzan
+- **THEN** la IA ataca en lugar de esperar en una casilla más segura
+
+#### Scenario: México no se expone en vano
+- **WHEN** una unidad de México solo puede hacer poco daño desde una casilla donde varios enemigos la alcanzan
+- **THEN** la IA espera en una casilla más segura en lugar de atacar
 
 ### Requirement: Avance hacia el objetivo
 Cuando ninguna opción hace daño, la IA SHALL preferir las casillas más cercanas a las casillas objetivo del escenario, con un peso menor que cualquier diferencia de daño. Si el bando es EEUU y puede ocupar una casilla objetivo, MUST elegir esa opción por encima de cualquier otra.

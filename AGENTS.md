@@ -81,6 +81,7 @@ src/
 │   ├── rules.js            # TERRAIN, movimiento (Dijkstra), alcance, línea de visión, daño, victoria
 │   ├── grid.js             # index ↔ (x, y), vecinos ortogonales, distancia Manhattan, Bresenham
 │   ├── units.js            # Plantillas de unidades: los valores de balance viven aquí
+│   ├── ai.js               # IA de utilidad: chooseAction(G, jugador) propone la siguiente acción (pura, determinista)
 │   ├── maps/chapultepec.js # Mapa 12 × 16: terreno y elevación en texto, unidades iniciales, objetivos
 │   └── *.test.js, testUtils.js  # makeState() crea estados pequeños para probar reglas
 ├── board/
