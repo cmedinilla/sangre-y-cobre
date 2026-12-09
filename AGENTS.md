@@ -78,7 +78,7 @@ Para probar el build como en GitHub Pages: `BASE_PATH=/sangre-y-cobre/ npm run b
 src/
 ├── game/                   # Lógica pura (sin React ni DOM). Aquí viven las reglas.
 │   ├── ChapultepecGame.js  # Definición boardgame.io: setup, turnos, moves (moveUnit, attack, wait), endIf
-│   ├── rules.js            # TERRAIN, movimiento (Dijkstra), alcance, línea de visión, daño, victoria
+│   ├── rules.js            # TERRAIN, movimiento (Dijkstra) y ruta (movePath), alcance, línea de visión, daño, victoria
 │   ├── grid.js             # index ↔ (x, y), vecinos ortogonales, distancia Manhattan, Bresenham
 │   ├── units.js            # Plantillas de unidades: los valores de balance viven aquí
 │   ├── ai.js               # IA de utilidad: chooseAction(G, jugador) propone la siguiente acción (pura, determinista)
@@ -89,6 +89,7 @@ src/
 │   └── IsoBoard.jsx        # Puente React ↔ Pixi (crea el renderizador una vez, le pasa cada estado)
 ├── render/
 │   ├── PixiCanvas.js       # IsoRenderer: solo dibuja; recibe estado con render() y emite clics/hover
+│   ├── animations.js       # Duraciones y curvas de las animaciones, puras (probadas en animations.test.js)
 │   └── iso.js              # Proyección isométrica pura (probada en iso.test.js)
 ├── art/
 │   ├── palette.js          # Paleta única: todo color de arte sale de aquí
@@ -110,7 +111,7 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - **Separación estricta lógica / presentación.** `src/game` no importa React, Pixi ni el DOM. Las reglas se usan tanto en los moves (validación) como en el tablero (resaltados y pronóstico); no se duplican en la UI.
 - **Los moves validan todo** y devuelven `INVALID_MOVE` si la acción no es legal. La UI solo propone.
 - **El tablero es un array 1D** indexado por fila: `index = y * width + x`. Usa `grid.js` para convertir.
-- **Estado del juego (`G`)**: `cells` (id de unidad o `null` por casilla), `units` (por id; las muertas se borran con `delete`), `terrain`, `elevation`, `map`, `ladders` (índice → jugador), `scenario` (`objectives`, `maxRounds`), `log`.
+- **Estado del juego (`G`)**: `cells` (id de unidad o `null` por casilla), `units` (por id; las muertas se borran con `delete`), `terrain`, `elevation`, `map`, `ladders` (índice → jugador), `scenario` (`objectives`, `maxRounds`), `log`, `lastAction` (la última acción válida para animarla: `{ id, type: 'move', unitId, path }`, `{ id, type: 'attack', unitId, targetId, targetPosition, damage, killed }` o `{ id, type: 'wait', unitId }`; `null` al empezar).
 - **Balance** en `units.js` y en las constantes de `rules.js`, no en el estado.
 - **Pruebas**: toda regla nueva lleva prueba en `src/game/*.test.js` usando `makeState()` de `testUtils.js`. La lógica pura de render y arte también se prueba (`iso.test.js`, `sprites.test.js`).
 - **React Compiler**: lee las dependencias de los handlers en cada render. Usa encadenamiento opcional (`selected?.id`) en handlers que pueden ejecutarse sin selección (ver el comentario en `Board.jsx`).
@@ -119,7 +120,9 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 
 - `IsoRenderer` no conoce las reglas. Recibe `{ G, reachable, targets, selectedPosition }` y emite `onCellClick`, `onCellHover` y `onCancel` (clic derecho).
 - El terreno se construye una vez por mapa; en cada estado solo se redibujan resaltados y unidades.
-- Cuando una sola unidad cambia de casilla, su figura se desliza en línea recta con el `ticker` de Pixi (`DURACION_DESLIZAMIENTO`); si cambian varias a la vez (reinicio) o el sistema pide `prefers-reduced-motion`, se colocan sin animación.
+- **Animaciones**: el renderizador anima `G.lastAction` cuando su `id` cambia (no en el primer estado). Mover recorre `path` paso a paso con salto; atacar embiste (alcance 1) o dispara con fogonazo y humo; el objetivo destella (silueta blanca, porque `tint` no aclara), se sacude y muestra un número flotante; la unidad eliminada se guarda en `dying` hasta parpadear y desvanecerse. Una acción nueva termina la anterior al instante; los números y el humo (`effects`) siguen solos. Todo avanza con el `ticker` de Pixi y tiempos de `animations.js`, que también usa `Board.jsx` para esperar antes de la siguiente acción de la IA.
+- Con `prefers-reduced-motion` nada se desplaza: sin ruta, embestida, sacudida ni subida del número; la muerte se desvanece sin parpadear. Las figuras que cambian de casilla o desaparecen sin una acción que lo explique (reinicio) se colocan o retiran sin animación.
+- Las animaciones trasladan en píxeles enteros y cambian alfa; nunca rotan ni escalan las figuras (pixel art).
 - Orden de pintado con `zIndex = depth(x, y)`; las unidades van en `depth + 5`.
 - El clic se resuelve con el `hitArea` de cada prisma (la casilla de enfrente gana), no con una proyección inversa.
 - `init()` es asíncrono: con `StrictMode` el componente monta, desmonta y vuelve a montar, así que el renderizador comprueba `destroyed` después de cada `await`.
