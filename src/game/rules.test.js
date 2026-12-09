@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { attackTargets, canAttack, computeDamage, hasLineOfSight, movePath, reachableCells } from './rules';
+import {
+  TERRAIN, attackTargets, bestAttackFrom, canAttack, computeDamage, damageBreakdown, hasLineOfSight, movePath, reachableCells, withUnitAt,
+} from './rules';
+import { createInitialState } from './ChapultepecGame';
 import { at, makeState } from './testUtils';
 
 describe('movimiento', () => {
@@ -213,5 +216,87 @@ describe('unidades especiales', () => {
       overrides: { '1,0': { terrain: 'penasco' } },
     });
     expect(reachableCells(G, 'esc')).toEqual([]);
+  });
+});
+
+describe('desglose del daño', () => {
+  it('da los términos de altura y cobertura', () => {
+    // Tirador (ataque 5) en altura 1 contra infantería (defensa 2) en bosque a altura 0
+    const G = makeState({
+      width: 3, height: 1,
+      units: [['t', 'tirador', '1', 0, 0], ['mx', 'infanteriaMx', '0', 2, 0]],
+      overrides: { '0,0': { elevation: 1 }, '2,0': { terrain: 'bosque' } },
+    });
+    expect(damageBreakdown(G, 't', 'mx')).toEqual({ attack: 5, base: 2, height: 1, defense: 2, cover: 1, total: 5 });
+  });
+
+  it('desde abajo la altura resta y el total nunca baja de 1', () => {
+    // Escalador (ataque 3) desde abajo contra cadete (defensa 4) en el castillo (cobertura 1)
+    const G = makeState({
+      width: 2, height: 1,
+      units: [['e', 'escalador', '1', 0, 0], ['c', 'cadete', '0', 1, 0]],
+      overrides: { '1,0': { terrain: 'castillo', elevation: 1 } },
+    });
+    expect(damageBreakdown(G, 'e', 'c')).toEqual({ attack: 3, base: 2, height: -1, defense: 4, cover: 1, total: 1 });
+  });
+
+  it('el total es la suma con mínimo 1 y coincide con computeDamage en todo el mapa de Chapultepec', () => {
+    // Cada unidad, recolocada en cada casilla transitable, contra cada enemigo que tenga a tiro
+    const G = createInitialState();
+    const cells = G.terrain.map((_, index) => index).filter(index => TERRAIN[G.terrain[index]].passable);
+    let checked = 0;
+    for (const unit of Object.values(G.units)) {
+      for (const cell of cells) {
+        const H = withUnitAt(G, unit.id, cell);
+        for (const targetId of attackTargets(H, unit.id)) {
+          const b = damageBreakdown(H, unit.id, targetId);
+          expect(b.total).toBe(Math.max(1, b.attack + b.base + b.height - b.defense - b.cover));
+          expect(b.total).toBe(computeDamage(H, unit.id, targetId));
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  });
+});
+
+describe('mejor ataque tras moverse', () => {
+  it('encuentra la casilla desde donde atacar a un enemigo a tres casillas', () => {
+    const G = makeState({ width: 5, height: 1, units: [['a', 'infanteriaUs', '1', 0, 0], ['mx', 'cadete', '0', 3, 0]] });
+    expect(canAttack(G, 'a', 'mx')).toBe(false);
+    const best = bestAttackFrom(G, 'a', 'mx');
+    expect(best.cell).toBe(at(G, 2, 0));
+    expect(best.breakdown.total).toBe(computeDamage(withUnitAt(G, 'a', at(G, 2, 0)), 'a', 'mx'));
+  });
+
+  it('prefiere más daño y, si empata, menos pasos', () => {
+    // El enemigo en (2,1) se alcanza desde (1,1), (2,0) o (3,1); (2,0) está más alta: +1 de altura
+    const G = makeState({
+      width: 4, height: 2,
+      units: [['a', 'infanteriaUs', '1', 0, 0], ['mx', 'cadete', '0', 2, 1]],
+      overrides: { '2,0': { elevation: 1 } },
+    });
+    expect(bestAttackFrom(G, 'a', 'mx').cell).toBe(at(G, 2, 0));
+  });
+
+  it('a igual daño, gana la casilla con menos pasos aunque tenga mayor índice', () => {
+    // Enemigo en (1,1); desde (1,3): (1,2) está a 1 paso, (0,1) y (2,1) a 3 pasos
+    const G = makeState({ width: 3, height: 4, units: [['a', 'infanteriaUs', '1', 1, 3], ['mx', 'cadete', '0', 1, 1]] });
+    expect(bestAttackFrom(G, 'a', 'mx').cell).toBe(at(G, 1, 2));
+  });
+
+  it('no hay pronóstico si no llega, si ya se movió, si es artillería o si ya está a tiro', () => {
+    const far = makeState({ width: 8, height: 1, units: [['a', 'infanteriaUs', '1', 0, 0], ['mx', 'cadete', '0', 7, 0]] });
+    expect(bestAttackFrom(far, 'a', 'mx')).toBeNull();
+
+    const moved = makeState({ width: 5, height: 1, units: [['a', 'infanteriaUs', '1', 0, 0], ['mx', 'cadete', '0', 3, 0]] });
+    moved.units.a.hasMoved = true;
+    expect(bestAttackFrom(moved, 'a', 'mx')).toBeNull();
+
+    const art = makeState({ width: 8, height: 1, units: [['art', 'artilleria', '0', 0, 0], ['us', 'infanteriaUs', '1', 6, 0]] });
+    expect(bestAttackFrom(art, 'art', 'us')).toBeNull();
+
+    const inRange = makeState({ width: 2, height: 1, units: [['a', 'infanteriaUs', '1', 0, 0], ['mx', 'cadete', '0', 1, 0]] });
+    expect(bestAttackFrom(inRange, 'a', 'mx')).toBeNull();
   });
 });

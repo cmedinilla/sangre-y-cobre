@@ -43,6 +43,7 @@ const HIGHLIGHT = {
   target: { stroke: 0xff4040 },
   selected: { stroke: 0xffd800 },
   hover: { stroke: 0xffffff },
+  preview: { stroke: 0xffffff, alpha: 0.9 }, // casilla desde donde se atacaría tras moverse (discontinuo)
 };
 
 // Multiplica cada canal RGB: las casillas más altas se ven más claras, las caras laterales más oscuras
@@ -124,7 +125,7 @@ export class IsoRenderer {
 
   handlePointerLeave = () => this.setHover(null);
 
-  // view: { G, reachable: number[], targets: unitId[], selectedPosition: number | null }
+  // view: { G, reachable: number[], targets: unitId[], selectedPosition: number | null, previewPosition?: number | null }
   render(view) {
     if (!this.app) {
       this.pending = view;
@@ -210,7 +211,7 @@ export class IsoRenderer {
     this.callbacks.onCellHover?.(index);
   }
 
-  drawOverlays({ G, reachable, targets, selectedPosition }) {
+  drawOverlays({ G, reachable, targets, selectedPosition, previewPosition = null }) {
     const reachableSet = new Set(reachable);
     const targetPositions = new Set(targets.map(id => G.units[id]?.position));
 
@@ -233,6 +234,7 @@ export class IsoRenderer {
       if (selectedPosition === index) {
         overlay.poly(insetDiamond(cx, cy, 3)).stroke({ width: 3, color: HIGHLIGHT.selected.stroke });
       }
+      if (previewPosition === index) drawDashedDiamond(overlay, insetDiamond(cx, cy, 5));
     });
   }
 
@@ -492,6 +494,21 @@ const placeOn = (sprite, tile) => {
   sprite.container.zIndex = depth(tile.x, tile.y) + 5;
   sprite.container.visible = true;
 };
+
+// Contorno discontinuo: tramos de 6 px con huecos de 4 px sobre los cuatro lados del rombo
+function drawDashedDiamond(g, points) {
+  for (let side = 0; side < 4; side++) {
+    const [x0, y0] = [points[side * 2], points[side * 2 + 1]];
+    const [x1, y1] = [points[((side + 1) % 4) * 2], points[((side + 1) % 4) * 2 + 1]];
+    const length = Math.hypot(x1 - x0, y1 - y0);
+    for (let d = 0; d < length; d += 10) {
+      const a = d / length;
+      const b = Math.min(1, (d + 6) / length);
+      g.moveTo(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a).lineTo(x0 + (x1 - x0) * b, y0 + (y1 - y0) * b);
+    }
+  }
+  g.stroke({ width: 2, color: HIGHLIGHT.preview.stroke, alpha: HIGHLIGHT.preview.alpha });
+}
 
 const insetDiamond = (cx, cy, inset) => [
   cx, cy - TILE_H / 2 + inset,

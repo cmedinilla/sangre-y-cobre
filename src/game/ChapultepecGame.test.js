@@ -219,3 +219,44 @@ describe('última acción', () => {
     expect(client.getState().G.lastAction).toEqual(before);
   });
 });
+
+describe('registro de combate', () => {
+  const texts = (G) => G.log.map(entry => entry.text);
+
+  it('registra ronda, ataque y caída con tipo y bando, la más nueva primero', () => {
+    const client = makeClient({
+      width: 2, height: 1,
+      units: [['mx', 'infanteriaMx', '0', 0, 0], ['us', 'tirador', '1', 1, 0]],
+    });
+    client.moves.attack('mx', 'us');
+    client.moves.wait('us');
+    client.moves.attack('mx', 'us');
+    const { G } = client.getState();
+    const [caida, ataque] = G.log;
+    expect(caida).toMatchObject({ kind: 'caida', player: '1', text: 'Tirador ha caído' });
+    expect(ataque).toMatchObject({ kind: 'ataque', player: '0', text: 'Infantería de línea ataca a Tirador: -5 HP' });
+    expect(G.log.find(entry => entry.kind === 'ronda')).toMatchObject({ player: expect.any(String), text: expect.stringMatching(/^— Ronda \d+: (México|EEUU) —$/) });
+    expect(texts(G)).toContain('Infantería de línea ataca a Tirador: -5 HP');
+  });
+
+  it('registra la escala con el bando de quien la coloca', () => {
+    const client = makeClient({
+      width: 2, height: 2,
+      units: [['esc', 'escalador', '0', 0, 1], ['mx', 'cadete', '1', 1, 0]],
+      overrides: { '0,0': { terrain: 'muro' } },
+    });
+    client.moves.moveUnit('esc', at(client.getState().G, 0, 0));
+    expect(client.getState().G.log[0]).toMatchObject({ kind: 'escala', player: '0', text: '¡Asalto con escalas coloca una escala en el muro!' });
+  });
+
+  it('los id crecen y no se repiten aunque el registro descarte las entradas viejas', () => {
+    const client = makeClient(twoVsOne);
+    for (let i = 0; i < 40; i++) client.events.endTurn();
+    const { G } = client.getState();
+    expect(G.log).toHaveLength(30);
+    const ids = G.log.map(entry => entry.id);
+    expect(new Set(ids).size).toBe(30);
+    expect(ids).toEqual([...ids].sort((a, b) => b - a));
+    expect(ids[0]).toBeGreaterThan(30);
+  });
+});

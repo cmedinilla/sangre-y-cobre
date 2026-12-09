@@ -29,6 +29,7 @@ export const BRIEFING = {
     'Clic en una unidad propia para seleccionarla: las casillas azules muestran a dónde puede moverse; las rojas, a quién puede atacar.',
     'Primero se mueve y luego se ataca. Atacar o «Esperar» termina la acción de la unidad.',
     'Atacar desde más alto hace más daño, y el castillo y el bosque dan cobertura.',
+    'Pasa el cursor sobre un enemigo para ver el daño exacto; si no está a tiro, verás el pronóstico desde la mejor casilla a la que puedes moverte.',
     'La artillería no dispara a quemarropa ni después de moverse.',
     'Esc o clic derecho cancela la selección.',
     'En un jugador, la IA mueve el otro bando en su turno; mientras tanto no puedes dar órdenes.',

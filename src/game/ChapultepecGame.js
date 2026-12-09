@@ -12,8 +12,10 @@ export const PLAYER_NAMES = { '0': 'México', '1': 'EEUU' };
 
 const MAX_LOG = 30;
 
-const log = (G, message) => {
-  G.log.unshift(message);
+// Entrada del registro: { id, kind: 'ronda' | 'ataque' | 'caida' | 'escala', player, text }, la más nueva primero.
+// El id crece siempre (también al descartar las viejas) para que la interfaz tenga claves estables
+const log = (G, kind, player, text) => {
+  G.log.unshift({ id: (G.log[0]?.id ?? 0) + 1, kind, player, text });
   if (G.log.length > MAX_LOG) G.log.pop();
 };
 
@@ -71,7 +73,7 @@ export const ChapultepecGame = {
         unit.hasMoved = false;
         unit.hasActed = false;
       });
-      log(G, `— Ronda ${currentRound(ctx)}: ${PLAYER_NAMES[ctx.currentPlayer]} —`);
+      log(G, 'ronda', ctx.currentPlayer, `— Ronda ${currentRound(ctx)}: ${PLAYER_NAMES[ctx.currentPlayer]} —`);
     },
     // El turno termina solo cuando todas las unidades del jugador han actuado
     endIf: ({ G, ctx }) => unitsOf(G, ctx.currentPlayer).every(unit => unit.hasActed),
@@ -93,7 +95,7 @@ export const ChapultepecGame = {
       // Mecánica característica: al subir a un muro, la unidad deja una escala para su bando
       if (unit.climbsWalls && G.terrain[toIndex] === 'muro' && G.ladders[toIndex] === undefined) {
         G.ladders[toIndex] = unit.player;
-        log(G, `¡${unit.name} coloca una escala en el muro!`);
+        log(G, 'escala', unit.player, `¡${unit.name} coloca una escala en el muro!`);
       }
     },
 
@@ -106,14 +108,14 @@ export const ChapultepecGame = {
       target.hp = Math.max(0, target.hp - damage);
       attacker.hasMoved = true;
       attacker.hasActed = true;
-      log(G, `${attacker.name} ataca a ${target.name}: -${damage} HP`);
+      log(G, 'ataque', attacker.player, `${attacker.name} ataca a ${target.name}: -${damage} HP`);
       const killed = target.hp === 0;
       recordAction(G, { type: 'attack', unitId: attackerId, targetId, targetPosition: target.position, damage, killed });
 
       if (killed) {
         G.cells[target.position] = null;
         delete G.units[targetId];
-        log(G, `${target.name} ha caído`);
+        log(G, 'caida', target.player, `${target.name} ha caído`);
       }
     },
 

@@ -22,6 +22,13 @@
 }
 .turn-banner--p0 { --mako-win-tl: #0a8a5c; --mako-win-tr: #006847; --mako-win-bl: #004230; --mako-win-br: #001a12; }
 .turn-banner--p1 { --mako-win-tl: #5654a0; --mako-win-tr: #3c3b6e; --mako-win-bl: #24234a; --mako-win-br: #0e0e24; }
+.turn-banner__pending { white-space: nowrap; }
+
+/* Colores de bando (palette.js: mexico, usa) */
+.game {
+  --side-p0: #3fae6a;
+  --side-p1: #e07a2f;
+}
 
 .game__sound {
   display: flex;
@@ -40,6 +47,7 @@
 /* Tablero isométrico (PixiJS, ver src/render/PixiCanvas.js) */
 
 .board-frame {
+  position: relative;
   padding: 6px;
   max-width: 100%;
   background:
@@ -124,4 +132,75 @@
   font-size: 16px;
   line-height: 1.15;
   color: var(--mako-ink-muted);
+}
+
+.unit-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Pronóstico: línea principal, desglose y vida antes → después */
+.forecast__line,
+.forecast__detail {
+  display: block;
+}
+.forecast__detail {
+  font-size: 15px;
+  line-height: 1.15;
+  opacity: 0.85;
+}
+
+/* Registro de combate: color por bando, rondas como separadores, caídas y escalas destacadas */
+.log__entry--p0 { border-left: 3px solid var(--side-p0); padding-left: 6px; }
+.log__entry--p1 { border-left: 3px solid var(--side-p1); padding-left: 6px; }
+.log__entry--ronda {
+  border-left: 0;
+  padding: 4px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--mako-ink-muted);
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+.log__entry--ronda.log__entry--p0 { color: var(--side-p0); }
+.log__entry--ronda.log__entry--p1 { color: var(--side-p1); }
+.log__entry--caida,
+.log__entry--escala { font-weight: bold; }
+.log__entry--caida.log__entry--p0,
+.log__entry--escala.log__entry--p0 { color: var(--side-p0); }
+.log__entry--caida.log__entry--p1,
+.log__entry--escala.log__entry--p1 { color: var(--side-p1); }
+
+/* Aviso de cambio de turno sobre el tablero: no captura el ratón y termina invisible */
+.turn-toast {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 6px 18px;
+  font-size: 22px;
+  white-space: nowrap;
+  pointer-events: none;
+  background: rgba(5, 7, 14, 0.85);
+  border: 2px solid currentColor;
+  opacity: 0;
+  animation: turn-toast 1400ms ease-out forwards;
+}
+.turn-toast--p0 { color: var(--side-p0); }
+.turn-toast--p1 { color: var(--side-p1); }
+
+@keyframes turn-toast {
+  0% { opacity: 0; transform: translate(-50%, -12px); }
+  15% { opacity: 1; transform: translate(-50%, 0); }
+  75% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
+}
+@keyframes turn-toast-fade {
+  0% { opacity: 0; }
+  15%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-toast { animation-name: turn-toast-fade; }
 }

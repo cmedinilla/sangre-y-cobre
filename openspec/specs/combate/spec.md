@@ -42,6 +42,17 @@ El daño SHALL ser `max(1, ataque + 2 + ventajaAltura - defensa - cobertura)`, d
 - **WHEN** el jugador pasa el cursor sobre un objetivo válido
 - **THEN** el pronóstico muestra exactamente el daño que hará el ataque
 
+### Requirement: Desglose del daño
+Las reglas SHALL poder dar los términos del daño de un ataque: ataque del atacante, daño base, ventaja de altura (+1, 0 o −1), defensa del objetivo y cobertura de su casilla. El total MUST ser la suma de los términos con un mínimo de 1, y MUST coincidir siempre con el daño que aplica el ataque.
+
+#### Scenario: Mínimo de 1
+- **WHEN** la defensa y la cobertura superan al ataque más la base
+- **THEN** el desglose muestra los términos y un total de 1
+
+#### Scenario: Coincide con el ataque
+- **WHEN** se calcula el desglose de cualquier ataque válido y luego se ataca
+- **THEN** el objetivo pierde exactamente el total del desglose (o su vida, si es menor)
+
 ### Requirement: Resolución del ataque
 Atacar SHALL terminar la acción del atacante (`hasMoved` y `hasActed` en `true`) y registrar el daño. Si la vida del objetivo llega a 0, la unidad MUST retirarse del tablero y del estado, y el registro MUST anunciar su caída.
 

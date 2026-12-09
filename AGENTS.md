@@ -85,7 +85,9 @@ src/
 │   ├── maps/chapultepec.js # Mapa 12 × 16: terreno y elevación en texto, unidades iniciales, objetivos
 │   └── *.test.js, testUtils.js  # makeState() crea estados pequeños para probar reglas
 ├── board/
-│   ├── Board.jsx           # Tablero de boardgame.io: selección, HUD, menú de comandos, diálogos
+│   ├── Board.jsx           # Tablero de boardgame.io: estado de la UI (selección, modo, turno de la IA), menú y diálogos
+│   ├── UnitPanel.jsx, Forecast.jsx, CombatLog.jsx, TurnBanner.jsx, TurnToast.jsx  # Piezas de presentación del HUD
+│   ├── unitInfo.js         # Textos puros del panel y del pronóstico (probados en unitInfo.test.js)
 │   └── IsoBoard.jsx        # Puente React ↔ Pixi (crea el renderizador una vez, le pasa cada estado)
 ├── render/
 │   ├── PixiCanvas.js       # IsoRenderer: solo dibuja; recibe estado con render() y emite clics/hover
@@ -111,14 +113,14 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - **Separación estricta lógica / presentación.** `src/game` no importa React, Pixi ni el DOM. Las reglas se usan tanto en los moves (validación) como en el tablero (resaltados y pronóstico); no se duplican en la UI.
 - **Los moves validan todo** y devuelven `INVALID_MOVE` si la acción no es legal. La UI solo propone.
 - **El tablero es un array 1D** indexado por fila: `index = y * width + x`. Usa `grid.js` para convertir.
-- **Estado del juego (`G`)**: `cells` (id de unidad o `null` por casilla), `units` (por id; las muertas se borran con `delete`), `terrain`, `elevation`, `map`, `ladders` (índice → jugador), `scenario` (`objectives`, `maxRounds`), `log`, `lastAction` (la última acción válida para animarla: `{ id, type: 'move', unitId, path }`, `{ id, type: 'attack', unitId, targetId, targetPosition, damage, killed }` o `{ id, type: 'wait', unitId }`; `null` al empezar).
+- **Estado del juego (`G`)**: `cells` (id de unidad o `null` por casilla), `units` (por id; las muertas se borran con `delete`), `terrain`, `elevation`, `map`, `ladders` (índice → jugador), `scenario` (`objectives`, `maxRounds`), `log` (entradas `{ id, kind: 'ronda' | 'ataque' | 'caida' | 'escala', player, text }`, la más nueva primero, máximo 30; el `id` crece siempre y sirve de clave en React), `lastAction` (la última acción válida para animarla: `{ id, type: 'move', unitId, path }`, `{ id, type: 'attack', unitId, targetId, targetPosition, damage, killed }` o `{ id, type: 'wait', unitId }`; `null` al empezar).
 - **Balance** en `units.js` y en las constantes de `rules.js`, no en el estado.
 - **Pruebas**: toda regla nueva lleva prueba en `src/game/*.test.js` usando `makeState()` de `testUtils.js`. La lógica pura de render y arte también se prueba (`iso.test.js`, `sprites.test.js`).
 - **React Compiler**: lee las dependencias de los handlers en cada render. Usa encadenamiento opcional (`selected?.id`) en handlers que pueden ejecutarse sin selección (ver el comentario en `Board.jsx`).
 
 ### Render isométrico (PixiJS)
 
-- `IsoRenderer` no conoce las reglas. Recibe `{ G, reachable, targets, selectedPosition }` y emite `onCellClick`, `onCellHover` y `onCancel` (clic derecho).
+- `IsoRenderer` no conoce las reglas. Recibe `{ G, reachable, targets, selectedPosition, previewPosition }` (la última, opcional, es la casilla desde donde se atacaría tras moverse; se marca con un contorno discontinuo) y emite `onCellClick`, `onCellHover` y `onCancel` (clic derecho).
 - El terreno se construye una vez por mapa; en cada estado solo se redibujan resaltados y unidades.
 - **Animaciones**: el renderizador anima `G.lastAction` cuando su `id` cambia (no en el primer estado). Mover recorre `path` paso a paso con salto; atacar embiste (alcance 1) o dispara con fogonazo y humo; el objetivo destella (silueta blanca, porque `tint` no aclara), se sacude y muestra un número flotante; la unidad eliminada se guarda en `dying` hasta parpadear y desvanecerse. Una acción nueva termina la anterior al instante; los números y el humo (`effects`) siguen solos. Todo avanza con el `ticker` de Pixi y tiempos de `animations.js`, que también usa `Board.jsx` para esperar antes de la siguiente acción de la IA.
 - Con `prefers-reduced-motion` nada se desplaza: sin ruta, embestida, sacudida ni subida del número; la muerte se desvanece sin parpadear. Las figuras que cambian de casilla o desaparecen sin una acción que lo explique (reinicio) se colocan o retiran sin animación.
@@ -143,6 +145,8 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - Menú de comandos: `<Command value={null} onValueChange={...}>`. Con el valor fijo en `null`, cada clic vuelve a disparar la acción.
 - Diálogos: usa `Modal` de `src/ui/Modal.jsx`. Sin `onClose` no se pueden cerrar con Escape (lo usa la pantalla de fin de partida).
 - Los sonidos de menú vienen de `SoundProvider`; el interruptor de sonido está en el encabezado.
+- **Pronóstico**: el daño y su desglose salen de `damageBreakdown` (`rules.js`), la misma función que usa `computeDamage`; la UI no calcula daño. Con una unidad sin mover seleccionada y el cursor sobre un enemigo fuera de tiro, `bestAttackFrom` da la mejor casilla alcanzable (más daño, luego menos pasos) para el pronóstico "tras moverse"; es solo informativo. `withUnitAt` crea el estado hipotético con una unidad en otra casilla (lo usan también la IA y las pruebas).
+- **Turno**: `TurnBanner` muestra ronda, bando y unidades por actuar; `TurnToast` es un aviso CSS que se reinicia con `key={ctx.turn}`, no captura el ratón y con `prefers-reduced-motion` solo cambia la opacidad.
 - **Modo de juego**: `Board.jsx` guarda `mode` (`null` hasta elegir en el informe; `mode.ai` es el bando de la IA o `null` en dos jugadores). En el turno de la IA, dos `useEffect` juegan un move por estado en dos fases: tras una pausa piden `nextAIMove` de `src/game/ai.js` y guardan el anuncio (`describeAIMove`, con el `G` en que se calculó) que se pinta con los resaltados normales y el panel; tras `DURACION_ANUNCIO` despachan el move. Los tiempos son constantes al inicio de `Board.jsx`. La entrada del humano queda bloqueada.
 
 ## CI y despliegue

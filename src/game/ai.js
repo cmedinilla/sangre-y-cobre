@@ -5,7 +5,7 @@
 // despacha los moves y vuelve a pedir acción con el estado nuevo.
 
 import { distance } from './grid';
-import { ATTACKER, DEFENDER, attackTargets, canAttack, computeDamage, reachableCells, unitsOf } from './rules';
+import { ATTACKER, DEFENDER, attackTargets, canAttack, computeDamage, reachableCells, unitsOf, withUnitAt } from './rules';
 
 // Pesos de la función de utilidad (balance de la IA)
 export const BONO_ELIMINAR = 3;
@@ -64,8 +64,8 @@ export const unitOptions = (G, unitId, threats = enemyThreats(G, G.units[unitId]
 
   for (const cell of cells) {
     const moveTo = cell === unit.position ? null : cell;
-    const moved = { ...unit, position: cell, hasMoved: unit.hasMoved || moveTo !== null };
-    const H = { ...G, units: { ...G.units, [unitId]: moved } };
+    const H = withUnitAt(G, unitId, cell);
+    const moved = H.units[unitId];
     const threatList = threatsAt(G, moved, cell, threats);
     const totalRisk = threatList.reduce((sum, t) => sum + t.damage, 0);
     const winsGame = unit.player === ATTACKER && G.scenario.objectives.includes(cell);
