@@ -38,6 +38,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Specs y cambios de OpenSpec bien formados (openspec/)
+      - name: Specs de OpenSpec
+        run: npm run spec:validate
+
+      # Un PR se fusiona con sus cambios de OpenSpec ya archivados, y sin tareas pendientes en lo archivado
+      - name: Sin cambios de OpenSpec abiertos
+        run: npm run spec:closed
+
       # La lámina de docs/ART_DIRECTION.md debe corresponder a src/art/sprites.js
       - name: Lámina de sprites al día
         run: node scripts/render-sprites.mjs --check

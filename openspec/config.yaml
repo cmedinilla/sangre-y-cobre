@@ -1,0 +1,43 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Proyecto: juego táctico por turnos sobre la Batalla de Chapultepec (1847); demo para Kickstarter. Lee AGENTS.md antes de proponer.
+  Stack: React 19 + React Compiler, Vite 8, boardgame.io (reglas), PixiJS 8 (tablero isométrico), Materia UI (interfaz), Vitest.
+  Las reglas viven en src/game y son puras (sin React, Pixi ni DOM); toda regla nueva lleva prueba con makeState() de src/game/testUtils.js.
+  Los valores de balance van en src/game/units.js y en las constantes de src/game/rules.js.
+  El arte es pixel art con la paleta de src/art/palette.js (ver docs/ART_DIRECTION.md).
+  Los commits, push y PR los hace siempre un humano: ningún paso de OpenSpec hace git commit ni git push.
+
+rules:
+  proposal:
+    - Indica qué hito del ROADMAP.md avanza el cambio.
+    - Di explícitamente qué queda fuera de alcance.
+  tasks:
+    - Incluye una tarea para agregar o actualizar pruebas cuando cambien reglas de src/game.
+    - Termina con una tarea de verificación (npm run lint, npm test, npm run build) y otra para marcar el ROADMAP.md.
+    - La última tarea es archivar el cambio: CI rechaza PRs con cambios de OpenSpec abiertos.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
