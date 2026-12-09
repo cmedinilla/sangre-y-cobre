@@ -53,7 +53,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 
 ## M3 — IA enemiga
 
-- [ ] IA de utilidad simple: evaluar las casillas alcanzables y elegir la que maximiza daño hecho menos daño recibido.
+- [x] IA de utilidad simple: evaluar las casillas alcanzables y elegir la que maximiza daño hecho menos daño recibido.
 - [ ] Modo un jugador: el jugador elige bando y la IA controla el otro.
 - [ ] Retraso y animación en los turnos de la IA para que se entienda qué hizo.
 
