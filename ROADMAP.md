@@ -39,6 +39,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 - [x] **Muerte de unidades** y condición de victoria (`endIf`).
 - [x] Corregir el bug de selección; cancelar con clic derecho o Esc.
 - [x] Ocultar el panel de depuración de boardgame.io fuera de desarrollo (`debug: false`).
+- [ ] **Tiradas de dados (estilo D&D):** hoy el ataque y el daño son deterministas. Cambiarlos por una tirada de ataque (d20 + bono contra la defensa del objetivo: puede fallar) y una tirada de daño (dados por tipo de unidad), con críticos, para añadir azar. El pronóstico pasaría a mostrar probabilidad de acierto y rango de daño, y la IA a usar el daño esperado. Usar `random` de boardgame.io para que las tiradas sean reproducibles. → [docs/adr/0001-tiradas-de-dados.md](docs/adr/0001-tiradas-de-dados.md) (pendiente)
 
 ## M2 — El nivel demo: Chapultepec
 

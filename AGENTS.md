@@ -15,6 +15,7 @@ Juego táctico por turnos sobre la **Batalla de Chapultepec (13 de septiembre de
 
 - Plan y estado: [`ROADMAP.md`](ROADMAP.md). Marca con `[x]` las tareas que completes.
 - Dirección de arte: [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md).
+- Decisiones de arquitectura (ADR): [`docs/adr/`](docs/adr/). Un ADR "Pendiente" recoge una exploración sin decidir; se convierte en propuesta de OpenSpec cuando se resuelven sus decisiones.
 - Demo publicada: https://cmedinilla.github.io/sangre-y-cobre/ (el repo en GitHub se llama `sangre-y-cobre`; la carpeta local puede llamarse `sangre-y-bronce`).
 
 ## OpenSpec: desarrollo guiado por specs
