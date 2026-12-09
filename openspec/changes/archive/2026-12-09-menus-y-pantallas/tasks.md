@@ -26,4 +26,4 @@
 - [x] 4.1 Actualizar `AGENTS.md` (ventanas y flujo de la partida, `battleSummary.js`, nuevos componentes) y marcar `[x]` la tarea del menú en `ROADMAP.md`; verificar leyendo el diff.
 - [x] 4.2 Probar el flujo completo con `npm run build && npx vite preview` (título → informe → batalla → pausa → final → revancha → menú) sin errores en la consola, también con la ventana a 1280 px.
 - [x] 4.3 Verificación final: `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate` pasan; reportar cualquier fallo tal cual.
-- [ ] 4.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `menus-y-pantallas` y sincroniza `interaccion-del-tablero`, `modo-de-juego`, `tutorial` y `audio`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
+- [x] 4.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `menus-y-pantallas` y sincroniza `interaccion-del-tablero`, `modo-de-juego`, `tutorial` y `audio`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.

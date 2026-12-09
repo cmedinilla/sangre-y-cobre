@@ -18,19 +18,19 @@ Con los efectos activos, cada acción nueva de `G.lastAction` SHALL sonar sincro
 - **THEN** tras el impacto suena la caída
 
 #### Scenario: Reinicio
-- **WHEN** el jugador pulsa «Jugar de nuevo»
+- **WHEN** el jugador pulsa «Revancha» o «Reiniciar batalla»
 - **THEN** no suena ningún efecto por las unidades que vuelven a su sitio
 
 ### Requirement: Música por bando
-Con la música activa y la partida empezada, SHALL sonar en bucle el tema del bando en turno: con sonido orquestal de RPG táctico: una marcha de metales, cuerdas, tambor militar y timbales para EEUU, y un vals de guitarra punteada, violín y cuerdas para México. Al cambiar de bando MUST hacerse un fundido cruzado, no un corte. La música MUST NOT sonar antes de que el jugador elija bando.
+Con la música activa y la partida empezada, SHALL sonar en bucle el tema del bando en turno: con sonido orquestal de RPG táctico: una marcha de metales, cuerdas, tambor militar y timbales para EEUU, y un vals de guitarra punteada, violín y cuerdas para México. Al cambiar de bando MUST hacerse un fundido cruzado, no un corte. Antes de elegir bando suena la música del título, nunca un tema de bando.
 
 #### Scenario: Cambio de turno
 - **WHEN** termina el turno de EEUU y empieza el de México
 - **THEN** la marcha se desvanece mientras entra el vals
 
 #### Scenario: Antes de elegir bando
-- **WHEN** el informe de misión está abierto al cargar la demo
-- **THEN** no suena música
+- **WHEN** el informe de misión está abierto antes de la primera batalla
+- **THEN** suena la marcha del título y no el tema de ningún bando
 
 ### Requirement: Avisos
 Con los efectos activos, SHALL sonar un aviso corto al empezar cada turno y al colocar una escala. Al terminar la partida la música de fondo MUST detenerse y sonar un tema breve de victoria si ganó el bando del jugador humano, o de derrota si perdió; en dos jugadores suena el de victoria.
@@ -64,3 +64,14 @@ Si el navegador no ofrece Web Audio o bloquea el audio, el juego SHALL funcionar
 #### Scenario: Pestaña oculta
 - **WHEN** el jugador cambia de pestaña con la música sonando
 - **THEN** la música se pausa y sigue al volver a la pestaña
+
+### Requirement: Música del título
+Con la música activa, en la pantalla de título y en las ventanas que se abren antes de elegir bando SHALL sonar en bucle un arreglo sintetizado de la *Marcha de Zacatecas* (dominio público): introducción de trompetas y primera sección, con metales, cuerdas, bajo y tambor. Al empezar la batalla MUST hacer un fundido cruzado al tema del bando en turno, y al salir al menú MUST volver a sonar.
+
+#### Scenario: Del título a la batalla
+- **WHEN** el jugador elige bando en el informe
+- **THEN** la marcha del título se desvanece mientras entra el tema del bando en turno
+
+#### Scenario: Salir al menú
+- **WHEN** el jugador confirma «Salir al menú»
+- **THEN** vuelve a sonar la marcha del título
