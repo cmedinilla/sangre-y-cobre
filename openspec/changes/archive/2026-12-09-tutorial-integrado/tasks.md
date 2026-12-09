@@ -15,4 +15,4 @@
 - [x] 3.1 Actualizar `AGENTS.md` (archivos nuevos y cómo añadir un consejo), `BRIEFING.controls` en `src/content/historia.js` si hace falta mencionar el tutorial, y marcar `[x]` la tarea del tutorial en `ROADMAP.md`; verificar leyendo el diff.
 - [x] 3.2 Probar con `npm run build && npx vite preview` una partida como México con el tutorial activo hasta la ronda 4, sin errores en la consola.
 - [x] 3.3 Verificación final: `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate` pasan; reportar cualquier fallo tal cual.
-- [ ] 3.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `tutorial` en `openspec/specs/`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
+- [x] 3.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `tutorial` en `openspec/specs/`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
