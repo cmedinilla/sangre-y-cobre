@@ -17,12 +17,21 @@ export const BRIEFING = {
   specialRule: 'Escalas: la unidad de asalto puede subir a los muros (🪜). '
     + 'Donde coloca una escala, el resto de las tropas de EEUU también puede cruzar el muro. '
     + 'Encima del muro no hay cobertura.',
+  // Formas de empezar la batalla: un jugador con cada bando o dos jugadores en la misma pantalla
+  modes: {
+    heading: 'Elige tu bando',
+    hint: 'México defiende el Castillo; EEUU lo asalta. En un jugador, la IA controla el otro bando.',
+    '0': 'Defender como México',
+    '1': 'Atacar como EEUU',
+    both: 'Dos jugadores',
+  },
   controls: [
     'Clic en una unidad propia para seleccionarla: las casillas azules muestran a dónde puede moverse; las rojas, a quién puede atacar.',
     'Primero se mueve y luego se ataca. Atacar o «Esperar» termina la acción de la unidad.',
     'Atacar desde más alto hace más daño, y el castillo y el bosque dan cobertura.',
     'La artillería no dispara a quemarropa ni después de moverse.',
     'Esc o clic derecho cancela la selección.',
+    'En un jugador, la IA mueve el otro bando en su turno; mientras tanto no puedes dar órdenes.',
   ],
 };
 

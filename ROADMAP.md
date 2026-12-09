@@ -54,7 +54,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 ## M3 — IA enemiga
 
 - [x] IA de utilidad simple: evaluar las casillas alcanzables y elegir la que maximiza daño hecho menos daño recibido.
-- [ ] Modo un jugador: el jugador elige bando y la IA controla el otro.
+- [x] Modo un jugador: el jugador elige bando y la IA controla el otro.
 - [ ] Retraso y animación en los turnos de la IA para que se entienda qué hizo.
 
 ## M4 — Presentación
@@ -75,6 +75,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 
 - [ ] Desplegar la demo web en itch.io o en una URL propia.
 - [ ] Guardar la partida en `localStorage`.
+- [ ] Jugar en línea: partidas entre dos personas en red, p. ej. con el servidor de boardgame.io (`Server` y el transporte `SocketIO`), salas para invitar a un rival y elección de bando. Revisar antes las vulnerabilidades heredadas del servidor (`@koa/cors`).
 - [ ] Analítica básica: cuántos terminan la batalla, duración de la partida y bando elegido.
 - [ ] Más adelante: empaquetar para escritorio (Tauri o Electron) para Steam.
 
