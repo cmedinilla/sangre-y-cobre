@@ -2,30 +2,32 @@
 // Renderizador isométrico con PixiJS. Solo dibuja: no conoce las reglas ni modifica el estado del juego.
 // El tablero de React le pasa el estado con `render()` y recibe la interacción por callbacks.
 
-import { Application, Container, Graphics, Polygon, Text } from 'pixi.js';
+import { Application, Container, Graphics, Polygon, Sprite, Texture } from 'pixi.js';
+import { PALETTE, hex } from '../art/palette';
+import { cachedCanvas } from '../art/pixelCanvas';
+import { unitFigure } from '../art/sprites';
 import {
   BASE_H, TILE_H, TILE_W, WALL_H,
   depth, diamond, gridToScreen, prismOutline, tileLift, worldBounds,
 } from './iso';
 
 const TERRAIN_COLORS = {
-  planicie: 0x6b8f3a,
-  rampa: 0xa08560,
-  bosque: 0x3d6b2c,
-  castillo: 0x9a8f80,
-  muro: 0x6a625a,
-  penasco: 0x5c534a,
+  planicie: hex(PALETTE.grass),
+  rampa: hex(PALETTE.ramp),
+  bosque: hex(PALETTE.forest),
+  castillo: hex(PALETTE.castleStone),
+  muro: hex(PALETTE.wallStone),
+  penasco: hex(PALETTE.rock),
 };
-const OBJECTIVE_COLOR = 0xb8a274;
+const OBJECTIVE_COLOR = hex(PALETTE.objective);
 
+// Ambos ejércitos visten de azul: el aro de la base y la barra de vida dicen de qué bando es cada figura
 const SIDE_COLORS = {
-  '0': { body: 0x006847, trim: 0xf4f4f4, accent: 0xce1126 }, // México
-  '1': { body: 0x3c3b6e, trim: 0xf4f4f4, accent: 0xb22234 }, // EEUU
+  '0': { ring: hex(PALETTE.mexico), hp: hex(PALETTE.mexico) },
+  '1': { ring: hex(PALETTE.usa), hp: hex(PALETTE.usa) },
 };
 
-const UNIT_GLYPHS = {
-  cadete: 'C', infanteriaMx: 'L', artilleria: 'A', infanteriaUs: 'I', tirador: 'T', escalador: 'E',
-};
+const FIGURE_SCALE = 2;
 
 const HIGHLIGHT = {
   reachable: { fill: 0x50a0ff, alpha: 0.4, stroke: 0x9ccaff },
@@ -33,8 +35,6 @@ const HIGHLIGHT = {
   selected: { stroke: 0xffd800 },
   hover: { stroke: 0xffffff },
 };
-
-const PIXEL_FONT = '"Mako Pixel", "Silkscreen", monospace';
 
 // Multiplica cada canal RGB: las casillas más altas se ven más claras, las caras laterales más oscuras
 const shade = (color, factor) => {
@@ -249,8 +249,8 @@ function drawDecor(g, terrain, cx, cy, prismHeight, top) {
       const tx = cx + dx;
       const ty = cy + dy;
       g.rect(tx - 1.5, ty - 4 * s, 3, 6 * s).fill(0x4a3520);
-      g.poly([tx, ty - 22 * s, tx + 8 * s, ty - 4 * s, tx - 8 * s, ty - 4 * s]).fill(0x24461c)
-        .stroke({ width: 1, color: 0x14260f });
+      g.poly([tx, ty - 22 * s, tx + 8 * s, ty - 4 * s, tx - 8 * s, ty - 4 * s]).fill(hex(PALETTE.pine))
+        .stroke({ width: 1, color: hex(PALETTE.pineShade) });
     }
   } else if (terrain === 'muro') {
     // Almenas sobre el borde frontal y juntas de piedra en las caras
@@ -289,32 +289,40 @@ function drawLadder(g, cx, cy) {
   }
 }
 
+// Texturas compartidas por tipo de unidad, en píxeles reales; el sprite las escala sin suavizado
+const figureTextures = new Map();
+const figureTexture = (type) => {
+  if (!figureTextures.has(type)) {
+    const texture = Texture.from(cachedCanvas(`figure:${type}`, () => unitFigure(type)));
+    texture.source.scaleMode = 'nearest';
+    figureTextures.set(type, texture);
+  }
+  return figureTextures.get(type);
+};
+
 function createUnitSprite(unit) {
   const colors = SIDE_COLORS[unit.player];
   const container = new Container();
   container.eventMode = 'none'; // los clics los recibe la casilla
 
-  const body = new Graphics()
-    .ellipse(0, 2, 13, 6).fill({ color: 0x000000, alpha: 0.35 })
-    .roundRect(-10, -30, 20, 30, 4).fill(colors.body).stroke({ width: 2, color: colors.trim })
-    .rect(-10, -30, 20, 5).fill(colors.accent);
+  const base = new Graphics()
+    .ellipse(0, 1, 15, 7).fill({ color: 0x000000, alpha: 0.4 })
+    .ellipse(0, 0, 14, 6).stroke({ width: 2, color: colors.ring });
 
-  const glyph = new Text({
-    text: UNIT_GLYPHS[unit.type] ?? unit.short[0],
-    style: { fontFamily: PIXEL_FONT, fontSize: 14, fontWeight: '700', fill: 0xffffff, stroke: { color: 0x000000, width: 3 } },
-  });
-  glyph.anchor.set(0.5);
-  glyph.position.set(0, -13);
+  const figure = new Sprite(figureTexture(unit.type));
+  figure.anchor.set(0.5, 1);
+  figure.scale.set(FIGURE_SCALE);
+  figure.position.set(0, 4);
 
   const hp = new Graphics();
-  container.addChild(body, glyph, hp);
+  container.addChild(base, figure, hp);
   return { container, hp };
 }
 
 function drawHpBar(g, unit) {
   const ratio = Math.max(0, unit.hp / unit.maxHp);
-  const color = ratio <= 0.25 ? 0xe83838 : unit.player === '0' ? 0x5ce46c : 0xff9f43;
+  const color = ratio <= 0.25 ? 0xe83838 : SIDE_COLORS[unit.player].hp;
   g.clear()
-    .rect(-14, -40, 28, 5).fill(0x000000)
-    .rect(-13, -39, 26 * ratio, 3).fill(color);
+    .rect(-14, -46, 28, 5).fill(0x000000)
+    .rect(-13, -45, 26 * ratio, 3).fill(color);
 }

@@ -4,6 +4,8 @@
 [![boardgame.io](https://img.shields.io/badge/boardgame.io-white?style=for-the-badge)](https://boardgame.io/)
 [![Vite](https://img.shields.io/badge/Vite-B73BFE?style=for-the-badge&logo=vite&logoColor=FFD62E)](https://vitejs.dev/)
 
+**▶ Play the demo:** https://cmedinilla.github.io/sangre-y-cobre/
+
 ## About The Project
 
 **Sangre y Bronce** is a Proof of Concept (POC) for a turn-based tactical strategy game set during the historical **Battle of Chapultepec (1847)**. 
@@ -51,11 +53,15 @@ See [ROADMAP.md](ROADMAP.md) for the full task list toward the Kickstarter demo.
   │   ├── units.js            # Unit templates and stats
   │   └── /maps               # Map data (terrain + elevation)
   ├── /board              # Grid rendering, tile interaction and HUD
-  ├── /render             # PixiJS canvas (Phase 2)
+  ├── /render             # PixiJS isometric renderer
+  ├── /art                # Palette, pixel-art sprites and portraits (see docs/ART_DIRECTION.md)
   └── App.jsx             # Client wrapper and initialization
 ```
 
 ### Contributing
+
+AI agents working on this repo must follow [AGENTS.md](AGENTS.md). Commits and pushes are always made by a human.
+
 
 Contributions are what make the open-source community such an amazing place to learn, inspire, and create. If you have a suggestion that would make this better, please fork the repo and create a pull request.
 
