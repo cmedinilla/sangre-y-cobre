@@ -204,3 +204,25 @@
 @media (prefers-reduced-motion: reduce) {
   .turn-toast { animation-name: turn-toast-fade; }
 }
+
+/* Tutorial: consejo en el panel y opción en el informe */
+.tutorial-tip--p0 { border-left: 4px solid var(--side-p0); }
+.tutorial-tip--p1 { border-left: 4px solid var(--side-p1); }
+.tutorial-tip__text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.tutorial-tip__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.briefing__tutorial {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.briefing__tutorial .muted { margin: 0; }

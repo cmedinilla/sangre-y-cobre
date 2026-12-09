@@ -13,6 +13,9 @@ import { Forecast } from './Forecast';
 import { CombatLog } from './CombatLog';
 import { TurnBanner } from './TurnBanner';
 import { TurnToast } from './TurnToast';
+import { TutorialTip } from './TutorialTip';
+import { acknowledgeEvent, currentTip, initialTutorial, recordEvent } from './tutorial';
+import { loadTutorialEnabled, saveTutorialEnabled } from './tutorialStorage';
 import './Board.css';
 
 const RIVAL = { '0': '1', '1': '0' };
@@ -36,6 +39,9 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const [mode, setMode] = useState(null);
   // Move de la IA anunciado y todavía sin ejecutar: { G, next, announce }
   const [aiPreview, setAiPreview] = useState(null);
+  // Tutorial: preferencia recordada entre visitas y eventos de lo que hizo cada bando humano (src/board/tutorial.js)
+  const [tutorialEnabled, setTutorialEnabled] = useState(loadTutorialEnabled);
+  const [tutorial, setTutorial] = useState(initialTutorial);
   const sound = useSound();
 
   const gameOver = Boolean(ctx.gameover);
@@ -96,6 +102,9 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     return () => clearTimeout(timer);
   }, [announce, aiPreview, moves]);
 
+  // Registra lo que hace el bando humano en turno; el tutorial avanza con estos eventos
+  const tutorialEvent = (event) => setTutorial(state => recordEvent(state, ctx.currentPlayer, event));
+
   const handleCellClick = (index) => {
     if (gameOver || !humanTurn) return;
     const unit = units[cells[index]];
@@ -103,6 +112,10 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     // Clic en una unidad propia que aún puede actuar: seleccionarla (o deseleccionarla)
     if (unit && unit.player === ctx.currentPlayer) {
       if (unit.hasActed) return;
+      if (unit.id !== selected?.id) {
+        tutorialEvent('seleccionar');
+        if (unit.heavy) tutorialEvent('seleccionarArtilleria');
+      }
       setSelectedId(unit.id === selected?.id ? null : unit.id);
       return;
     }
@@ -110,9 +123,11 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
     if (unit && targets.includes(unit.id)) {
       moves.attack(selected.id, unit.id);
+      tutorialEvent('actuar');
       setSelectedId(null);
     } else if (reachable.includes(index)) {
       moves.moveUnit(selected.id, index);
+      tutorialEvent('mover');
     } else {
       setSelectedId(null);
     }
@@ -122,11 +137,13 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   // render, incluso cuando no hay unidad seleccionada
   const handleWait = () => {
     moves.wait(selected?.id);
+    tutorialEvent('actuar');
     setSelectedId(null);
   };
 
   const handleEndTurn = () => {
     if (!humanTurn) return;
+    tutorialEvent('finTurno');
     events.endTurn();
     setSelectedId(null);
   };
@@ -138,6 +155,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
   const handleRestart = () => {
     reset();
+    setTutorial(initialTutorial());
     setSelectedId(null);
     setMode(null);
     setDialog('briefing');
@@ -162,6 +180,23 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     forecast = { attacker: announcedUnit, target: announcedTarget, breakdown: damageBreakdown(G, announcedUnit.id, announcedTarget.id) };
   }
   const inspected = hoveredUnit ?? selected ?? announcedUnit;
+
+  // El pronóstico tras moverse se registra al pasar el cursor, no en un efecto: se calcula igual que arriba
+  const handleHover = (index) => {
+    setHoverIndex(index);
+    const target = units[cells[index]];
+    if (humanTurn && selected && target && target.player !== selected.player && bestAttackFrom(G, selected.id, target.id)) {
+      tutorialEvent('pronosticoTrasMover');
+    }
+  };
+
+  const setTutorialPreference = (enabled) => {
+    setTutorialEnabled(enabled);
+    saveTutorialEnabled(enabled);
+  };
+  const tutorialStep = tutorialEnabled && humanTurn && !gameOver && dialog === null
+    ? currentTip(tutorial, { player: ctx.currentPlayer, round })
+    : null;
 
   const sideUnits = Object.values(units).filter(unit => unit.player === ctx.currentPlayer);
   const pending = sideUnits.filter(unit => !unit.hasActed).length;
@@ -212,12 +247,21 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
             selectedPosition={boardSelectedPosition}
             previewPosition={previewPosition}
             onCellClick={handleCellClick}
-            onCellHover={setHoverIndex}
+            onCellHover={handleHover}
             onCancel={() => setSelectedId(null)}
           />
         </Window>
 
         <aside className="panel">
+          {tutorialStep && (
+            <TutorialTip
+              {...tutorialStep}
+              player={ctx.currentPlayer}
+              onAcknowledge={() => tutorialEvent(acknowledgeEvent(tutorialStep.tip.id))}
+              onClose={() => setTutorialPreference(false)}
+            />
+          )}
+
           <Window className="panel__section">
             <UnitPanel G={G} unit={inspected} hoverIndex={hoverIndex} currentPlayer={ctx.currentPlayer} />
           </Window>
@@ -276,6 +320,17 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
             <>
               <h3 className="mako-label">{BRIEFING.modes.heading}</h3>
               <p>{BRIEFING.modes.hint}</p>
+              <div className="briefing__tutorial">
+                <span className="mako-label">Tutorial</span>
+                <Switch
+                  aria-label="Tutorial"
+                  checked={tutorialEnabled}
+                  onCheckedChange={setTutorialPreference}
+                  offLabel="No"
+                  onLabel="Sí"
+                />
+                <span className="muted">Consejos durante las tres primeras rondas.</span>
+              </div>
             </>
           )}
         </Modal>

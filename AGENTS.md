@@ -88,6 +88,8 @@ src/
 │   ├── Board.jsx           # Tablero de boardgame.io: estado de la UI (selección, modo, turno de la IA), menú y diálogos
 │   ├── UnitPanel.jsx, Forecast.jsx, CombatLog.jsx, TurnBanner.jsx, TurnToast.jsx  # Piezas de presentación del HUD
 │   ├── unitInfo.js         # Textos puros del panel y del pronóstico (probados en unitInfo.test.js)
+│   ├── tutorial.js         # Lógica pura del tutorial (qué consejo toca); tutorialStorage.js guarda la preferencia
+│   ├── TutorialTip.jsx     # Ventana del consejo del tutorial
 │   └── IsoBoard.jsx        # Puente React ↔ Pixi (crea el renderizador una vez, le pasa cada estado)
 ├── render/
 │   ├── PixiCanvas.js       # IsoRenderer: solo dibuja; recibe estado con render() y emite clics/hover
@@ -99,6 +101,7 @@ src/
 │   ├── pixelCanvas.js      # Matriz de colores → <canvas> (con caché)
 │   └── UnitPortrait.jsx    # Retrato de unidad para el panel
 ├── content/historia.js     # Informe de misión, contexto histórico y epílogos
+├── content/tutorial.js     # Consejos del tutorial de las primeras rondas
 ├── ui/Modal.jsx            # Envoltura de Dialog de Materia UI
 ├── main.jsx                # Monta la app con SoundProvider y los estilos de Materia UI
 └── App.jsx                 # Cliente boardgame.io (debug solo en desarrollo)
@@ -147,6 +150,7 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - Los sonidos de menú vienen de `SoundProvider`; el interruptor de sonido está en el encabezado.
 - **Pronóstico**: el daño y su desglose salen de `damageBreakdown` (`rules.js`), la misma función que usa `computeDamage`; la UI no calcula daño. Con una unidad sin mover seleccionada y el cursor sobre un enemigo fuera de tiro, `bestAttackFrom` da la mejor casilla alcanzable (más daño, luego menos pasos) para el pronóstico "tras moverse"; es solo informativo. `withUnitAt` crea el estado hipotético con una unidad en otra casilla (lo usan también la IA y las pruebas).
 - **Turno**: `TurnBanner` muestra ronda, bando y unidades por actuar; `TurnToast` es un aviso CSS que se reinicia con `key={ctx.turn}`, no captura el ratón y con `prefers-reduced-motion` solo cambia la opacidad.
+- **Tutorial**: consejos en el panel durante las rondas 1–3, solo en turno humano. `Board.jsx` registra eventos de lo que hace el jugador (`seleccionar`, `mover`, `actuar`, `finTurno`, `pronosticoTrasMover`, `seleccionarArtilleria`, `entendido:<id>`) con `recordEvent`, y `currentTip` da el primer consejo pendiente del bando. Para añadir un consejo, agrégalo en `src/content/tutorial.js` con su evento (`completesOn`) o `acknowledge: true` si es informativo; si necesita un evento nuevo, emítelo desde el handler de `Board.jsx` que corresponda. La preferencia se guarda en `localStorage` (`sangre-y-bronce:tutorial`).
 - **Modo de juego**: `Board.jsx` guarda `mode` (`null` hasta elegir en el informe; `mode.ai` es el bando de la IA o `null` en dos jugadores). En el turno de la IA, dos `useEffect` juegan un move por estado en dos fases: tras una pausa piden `nextAIMove` de `src/game/ai.js` y guardan el anuncio (`describeAIMove`, con el `G` en que se calculó) que se pinta con los resaltados normales y el panel; tras `DURACION_ANUNCIO` despachan el move. Los tiempos son constantes al inicio de `Board.jsx`. La entrada del humano queda bloqueada.
 
 ## CI y despliegue
