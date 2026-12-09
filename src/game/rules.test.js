@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attackTargets, canAttack, computeDamage, hasLineOfSight, reachableCells } from './rules';
+import { attackTargets, canAttack, computeDamage, hasLineOfSight, movePath, reachableCells } from './rules';
 import { at, makeState } from './testUtils';
 
 describe('movimiento', () => {
@@ -48,6 +48,56 @@ describe('movimiento', () => {
     expect(reachable).toContain(at(G, 2, 0));
     expect(reachable).not.toContain(at(G, 1, 0));
     expect(reachable).not.toContain(at(G, 0, 1));
+  });
+});
+
+describe('ruta del movimiento', () => {
+  // Cada paso de la ruta va a una casilla vecina (distancia ortogonal 1)
+  const steps = (G, path) => path.slice(1).map((cell, i) => {
+    const [a, b] = [path[i], cell];
+    return Math.abs((a % G.map.width) - (b % G.map.width)) + Math.abs(Math.floor(a / G.map.width) - Math.floor(b / G.map.width));
+  });
+
+  it('rodea el terreno intransitable con pasos entre vecinas', () => {
+    // De (0,1) a (2,0): el peñasco en (1,1) obliga a subir por (0,0) y (1,0)
+    const G = makeState({
+      width: 3, height: 2,
+      units: [['a', 'infanteriaUs', '1', 0, 1]],
+      overrides: { '1,1': { terrain: 'penasco' } },
+    });
+    const path = movePath(G, 'a', at(G, 2, 0));
+    expect(path).toEqual([at(G, 0, 1), at(G, 0, 0), at(G, 1, 0), at(G, 2, 0)]);
+    expect(steps(G, path).every(d => d === 1)).toBe(true);
+  });
+
+  it('elige la ruta de menor costo total', () => {
+    // A (1,1) por el bosque de (1,0) cuesta 2 + 1; por (0,1) cuesta 1 + 1
+    const G = makeState({
+      width: 2, height: 2,
+      units: [['a', 'infanteriaUs', '1', 0, 0]],
+      overrides: { '1,0': { terrain: 'bosque' } },
+    });
+    expect(movePath(G, 'a', at(G, 1, 1))).toEqual([at(G, 0, 0), at(G, 0, 1), at(G, 1, 1)]);
+  });
+
+  it('atraviesa aliados, nunca enemigos, y es siempre la misma', () => {
+    const G = makeState({
+      width: 4, height: 2,
+      units: [
+        ['a', 'infanteriaUs', '1', 0, 0],
+        ['ally', 'tirador', '1', 1, 0],
+        ['enemy', 'cadete', '0', 1, 1],
+      ],
+    });
+    const path = movePath(G, 'a', at(G, 2, 0));
+    expect(path).toEqual([at(G, 0, 0), at(G, 1, 0), at(G, 2, 0)]);
+    expect(movePath(G, 'a', at(G, 2, 0))).toEqual(path);
+  });
+
+  it('no hay ruta a casillas no alcanzables u ocupadas', () => {
+    const G = makeState({ width: 7, height: 1, units: [['a', 'infanteriaUs', '1', 0, 0], ['b', 'tirador', '1', 1, 0]] });
+    expect(movePath(G, 'a', at(G, 5, 0))).toBeNull();
+    expect(movePath(G, 'a', at(G, 1, 0))).toBeNull();
   });
 });
 

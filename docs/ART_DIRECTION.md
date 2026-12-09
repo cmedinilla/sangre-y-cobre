@@ -77,10 +77,17 @@ Son simplificaciones para 16 × 24 px. **Antes de producir el arte final hay que
 - Detalles mínimos por tipo: pinos en el bosque, almenas y juntas de piedra en los muros, losas en el castillo, rocas en el peñasco, huellas en la rampa.
 - La estrella dorada marca el Caballero Alto (objetivo) y las escalas se dibujan sobre el muro donde se colocaron.
 
+## Animaciones y efectos (provisionales)
+
+- Mientras no haya cuadros dibujados, las acciones se animan moviendo los sprites actuales en píxeles enteros, sin rotarlos ni escalarlos: pasos con un salto de 3 px, embestida de 8 px para el cuerpo a cuerpo, sacudida de 2 px al recibir el golpe.
+- El golpe se ve como un destello de la silueta en blanco; la unidad que cae parpadea y se desvanece.
+- Disparos: fogonazo amarillo pálido y humo gris de pólvora negra (`muzzleFlash`, `smoke` en la paleta), más grandes en la artillería.
+- Número de daño en rojo (`damage`) con contorno oscuro, en la fuente pixel de la interfaz.
+
 ## Pendiente para el arte final
 
 - [ ] Validar los uniformes con fuentes (ver la tabla).
-- [ ] Animaciones de 2 a 4 cuadros: reposo, caminar, disparar, recibir daño y caer (hito M4).
+- [ ] Animaciones de 2 a 4 cuadros: reposo, caminar, disparar, recibir daño y caer. Hoy se suplen con movimientos y efectos procedurales (ver "Animaciones y efectos").
 - [ ] Orientación: hoy todas las figuras miran al espectador; el arte final necesita al menos dos direcciones (frente y espalda), reflejadas para las otras dos.
 - [ ] Texturas de terreno en lugar de colores planos.
 - [ ] Banderas: tricolor mexicana sobre el Castillo y estandarte de regimiento estadounidense.

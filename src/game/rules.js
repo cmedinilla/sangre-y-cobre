@@ -32,31 +32,46 @@ export const stepCost = (G, unit, from, to) => {
   return terrain.moveCost + (climb > 0 ? climb * CLIMB_COST : 0);
 };
 
-// Casillas donde la unidad puede terminar su movimiento (Dijkstra).
-// Se puede atravesar a aliados pero no a enemigos, y no se puede terminar en una casilla ocupada.
-export const reachableCells = (G, unitId) => {
+// Búsqueda de costo mínimo (Dijkstra) desde la casilla de la unidad: costo y predecesor de cada casilla.
+// Se puede atravesar a aliados pero no a enemigos. Los vecinos van en orden fijo y el orden por costo es
+// estable, así que los empates se resuelven siempre igual
+const searchMoves = (G, unitId) => {
   const unit = G.units[unitId];
   const { width, height } = G.map;
-  const best = new Map([[unit.position, 0]]);
+  const cost = new Map([[unit.position, 0]]);
+  const prev = new Map();
   const frontier = [[unit.position, 0]];
 
   while (frontier.length > 0) {
     frontier.sort((a, b) => a[1] - b[1]);
-    const [current, cost] = frontier.shift();
-    if (cost > best.get(current)) continue;
+    const [current, spent] = frontier.shift();
+    if (spent > cost.get(current)) continue;
 
     for (const next of neighbors(current, width, height)) {
       const occupant = G.cells[next] && G.units[G.cells[next]];
       if (occupant && occupant.player !== unit.player) continue;
-      const total = cost + stepCost(G, unit, current, next);
+      const total = spent + stepCost(G, unit, current, next);
       if (total > unit.movement) continue;
-      if (best.has(next) && best.get(next) <= total) continue;
-      best.set(next, total);
+      if (cost.has(next) && cost.get(next) <= total) continue;
+      cost.set(next, total);
+      prev.set(next, current);
       frontier.push([next, total]);
     }
   }
+  return { cost, prev };
+};
 
-  return [...best.keys()].filter(index => G.cells[index] === null);
+// Casillas donde la unidad puede terminar su movimiento: no se puede terminar en una casilla ocupada
+export const reachableCells = (G, unitId) =>
+  [...searchMoves(G, unitId).cost.keys()].filter(index => G.cells[index] === null);
+
+// Ruta de menor costo hasta `toIndex`: [origen, ..., destino], o null si no es una casilla alcanzable
+export const movePath = (G, unitId, toIndex) => {
+  if (!reachableCells(G, unitId).includes(toIndex)) return null;
+  const { prev } = searchMoves(G, unitId);
+  const path = [toIndex];
+  while (prev.has(path[0])) path.unshift(prev.get(path[0]));
+  return path;
 };
 
 // Alcance efectivo: las unidades a distancia ganan +1 si disparan desde más alto

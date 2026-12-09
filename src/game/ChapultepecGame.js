@@ -5,7 +5,7 @@ import { toIndex } from './grid';
 import { createUnit } from './units';
 import { CHAPULTEPEC_MAP } from './maps/chapultepec';
 import {
-  ATTACKER, DEFENDER, canAttack, checkVictory, computeDamage, currentRound, reachableCells, unitsOf,
+  ATTACKER, DEFENDER, canAttack, checkVictory, computeDamage, currentRound, movePath, unitsOf,
 } from './rules';
 
 export const PLAYER_NAMES = { '0': 'México', '1': 'EEUU' };
@@ -15,6 +15,11 @@ const MAX_LOG = 30;
 const log = (G, message) => {
   G.log.unshift(message);
   if (G.log.length > MAX_LOG) G.log.pop();
+};
+
+// Última acción válida, para que el tablero la anime: cada una lleva un número mayor que la anterior
+const recordAction = (G, action) => {
+  G.lastAction = { id: (G.lastAction?.id ?? 0) + 1, ...action };
 };
 
 // La unidad existe, es del jugador en turno y todavía no ha terminado su acción
@@ -48,6 +53,8 @@ export const createInitialState = (map = CHAPULTEPEC_MAP) => {
       maxRounds: map.maxRounds ?? Infinity,
     },
     log: [],
+    // { id, type: 'move' | 'attack' | 'wait', unitId, ... } de la última acción; null al empezar
+    lastAction: null,
   };
 };
 
@@ -74,12 +81,14 @@ export const ChapultepecGame = {
     moveUnit: ({ G, playerID }, unitId, toIndex) => {
       const unit = ownActiveUnit(G, playerID, unitId);
       if (!unit || unit.hasMoved) return INVALID_MOVE;
-      if (!reachableCells(G, unitId).includes(toIndex)) return INVALID_MOVE;
+      const path = movePath(G, unitId, toIndex);
+      if (!path) return INVALID_MOVE;
 
       G.cells[unit.position] = null;
       G.cells[toIndex] = unitId;
       unit.position = toIndex;
       unit.hasMoved = true;
+      recordAction(G, { type: 'move', unitId, path });
 
       // Mecánica característica: al subir a un muro, la unidad deja una escala para su bando
       if (unit.climbsWalls && G.terrain[toIndex] === 'muro' && G.ladders[toIndex] === undefined) {
@@ -98,8 +107,10 @@ export const ChapultepecGame = {
       attacker.hasMoved = true;
       attacker.hasActed = true;
       log(G, `${attacker.name} ataca a ${target.name}: -${damage} HP`);
+      const killed = target.hp === 0;
+      recordAction(G, { type: 'attack', unitId: attackerId, targetId, targetPosition: target.position, damage, killed });
 
-      if (target.hp === 0) {
+      if (killed) {
         G.cells[target.position] = null;
         delete G.units[targetId];
         log(G, `${target.name} ha caído`);
@@ -112,6 +123,7 @@ export const ChapultepecGame = {
       if (!unit) return INVALID_MOVE;
       unit.hasMoved = true;
       unit.hasActed = true;
+      recordAction(G, { type: 'wait', unitId });
     },
   },
 

@@ -2,7 +2,7 @@
 // Renderizador isométrico con PixiJS. Solo dibuja: no conoce las reglas ni modifica el estado del juego.
 // El tablero de React le pasa el estado con `render()` y recibe la interacción por callbacks.
 
-import { Application, Container, Graphics, Polygon, Sprite, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Polygon, Sprite, Text, Texture } from 'pixi.js';
 import { PALETTE, hex } from '../art/palette';
 import { cachedCanvas } from '../art/pixelCanvas';
 import { unitFigure } from '../art/sprites';
@@ -10,6 +10,10 @@ import {
   BASE_H, TILE_H, TILE_W, WALL_H,
   depth, diamond, gridToScreen, prismOutline, tileLift, worldBounds,
 } from './iso';
+import {
+  EMBESTIDA, GOLPE, HUMO, MUERTE, NUMERO_DANO, PASO_RUTA, REACCION, SUBIDA_NUMERO,
+  blink, easeOutCubic, hop, lunge, shake,
+} from './animations';
 
 const TERRAIN_COLORS = {
   planicie: hex(PALETTE.grass),
@@ -29,9 +33,8 @@ const SIDE_COLORS = {
 
 const FIGURE_SCALE = 2;
 
-// Desplazamiento de una figura al cambiar de casilla (en línea recta; la ruta y el resto de animaciones son de M4)
-const DURACION_DESLIZAMIENTO = 220; // ms
-const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+// Los números flotantes van por encima de todo el tablero
+const Z_NUMEROS = 1_000_000;
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
@@ -59,6 +62,12 @@ export class IsoRenderer {
     this.hoverIndex = null;
     this.mapKey = null;
     this.destroyed = false;
+    // Animaciones: la última acción vista (G.lastAction.id), las figuras caídas que aún se desvanecen
+    // y los efectos independientes (números de daño, fogonazos, humo) que no se cortan con otra acción
+    this.lastActionId = undefined;
+    this.seenFirstState = false;
+    this.dying = new Set();
+    this.effects = [];
   }
 
   async init(element) {
@@ -125,8 +134,17 @@ export class IsoRenderer {
     const mapKey = `${G.map.width}x${G.map.height}:${G.terrain.join()}`;
     if (mapKey !== this.mapKey) this.buildTerrain(G);
     this.mapKey = mapKey;
+
+    // Una acción nueva termina al instante la anterior. En el primer estado (montaje, recarga) no se anima nada
+    const action = G.lastAction ?? null;
+    const actionId = action?.id ?? null;
+    const fresh = this.seenFirstState && actionId !== this.lastActionId;
+    if (actionId !== this.lastActionId) this.finishActionAnimations();
+    this.lastActionId = actionId;
+    this.seenFirstState = true;
+
     this.drawOverlays(view);
-    this.drawUnits(view);
+    this.drawUnits(view, fresh ? action : null);
   }
 
   // El terreno no cambia durante la partida: se construye una sola vez
@@ -218,15 +236,11 @@ export class IsoRenderer {
     });
   }
 
-  drawUnits({ G }) {
+  drawUnits({ G }, action) {
+    const reduced = prefersReducedMotion();
+    const now = performance.now();
     const alive = Object.values(G.units)
       .filter(unit => unit.hp > 0 && unit.position !== null && unit.position !== undefined);
-    // Un move cambia de casilla a una sola unidad: si cambian varias a la vez (reinicio, panel de depuración)
-    // es un estado nuevo y las figuras se colocan sin deslizarse
-    const moved = alive.filter(unit => this.unitSprites.get(unit.id)?.cell !== undefined
-      && this.unitSprites.get(unit.id).cell !== unit.position);
-    const reappeared = alive.some(unit => !this.unitSprites.has(unit.id)) && this.unitSprites.size > 0;
-    const animate = moved.length === 1 && !reappeared && !prefersReducedMotion();
 
     for (const unit of alive) {
       let sprite = this.unitSprites.get(unit.id);
@@ -235,55 +249,249 @@ export class IsoRenderer {
         this.unitSprites.set(unit.id, sprite);
         this.world.addChild(sprite.container);
       }
+      sprite.unit = unit;
       const tile = this.tiles[unit.position];
-      const finalZ = depth(tile.x, tile.y) + 5;
       if (sprite.cell !== unit.position) {
-        if (animate && sprite.cell !== undefined) {
-          // Parte de donde está dibujada (no de la casilla vieja): un estado nuevo a mitad de camino no salta
-          const from = this.tiles[sprite.cell];
-          const { x, y } = sprite.container.position;
-          sprite.slide = { fromX: x, fromY: y, toX: tile.cx, toY: tile.cy, start: performance.now(), finalZ };
-          // Durante el trayecto se pinta delante de ambas casillas para no quedar tapada por el terreno
-          sprite.container.zIndex = Math.max(depth(from.x, from.y), depth(tile.x, tile.y)) + 5;
-        } else {
-          sprite.slide = null;
-          sprite.container.position.set(tile.cx, tile.cy);
-          sprite.container.zIndex = finalZ;
-        }
+        // Solo recorre la ruta la unidad que la última acción movió; cualquier otro cambio (reinicio,
+        // panel de depuración) la coloca directamente
+        const walks = action?.type === 'move' && action.unitId === unit.id && sprite.cell !== undefined && !reduced;
         sprite.cell = unit.position;
-      } else if (!sprite.slide) {
-        sprite.container.zIndex = finalZ;
+        sprite.anim = null;
+        if (walks) this.startWalk(sprite, action.path, now);
+        else placeOn(sprite, tile);
+      } else if (!sprite.anim) {
+        placeOn(sprite, tile);
       }
       sprite.container.alpha = unit.hasActed ? 0.5 : 1;
-      drawHpBar(sprite.hp, unit);
+      drawHpBar(sprite.hp, sprite.hpShown != null ? { ...unit, hp: sprite.hpShown } : unit);
     }
+
+    // Antes de retirar ausentes: el objetivo de un ataque letal todavía tiene figura y debe caer
+    if (action?.type === 'attack') this.startAttack(action, now, reduced);
+
     const aliveIds = new Set(alive.map(unit => unit.id));
     for (const [id, sprite] of this.unitSprites) {
       if (aliveIds.has(id)) continue;
-      sprite.container.destroy({ children: true });
       this.unitSprites.delete(id);
+      if (sprite.dying) this.dying.add(sprite);
+      else sprite.container.destroy({ children: true });
     }
   }
 
-  // Avanza los deslizamientos activos en cada fotograma; sin ninguno, no hace nada
-  tick = () => {
-    const now = performance.now();
-    for (const sprite of this.unitSprites.values()) {
-      const { slide } = sprite;
-      if (!slide) continue;
-      const t = Math.min(1, (now - slide.start) / DURACION_DESLIZAMIENTO);
-      const k = easeOutCubic(t);
-      sprite.container.position.set(
-        slide.fromX + (slide.toX - slide.fromX) * k,
-        slide.fromY + (slide.toY - slide.fromY) * k,
-      );
-      if (t >= 1) {
-        sprite.container.zIndex = slide.finalZ;
-        sprite.slide = null;
+  // Recorre la ruta casilla por casilla con un salto en cada paso; cada tramo se pinta delante de sus dos casillas
+  startWalk(sprite, path, now) {
+    const tiles = (path ?? []).map(index => this.tiles[index]);
+    const last = this.tiles[sprite.cell];
+    const steps = tiles.length - 1;
+    if (steps < 1 || tiles.at(-1) !== last) {
+      placeOn(sprite, last);
+      return;
+    }
+    sprite.anim = {
+      start: now,
+      duration: PASO_RUTA * steps,
+      update: (ms) => {
+        const segment = Math.min(steps - 1, Math.floor(ms / PASO_RUTA));
+        const t = (ms - segment * PASO_RUTA) / PASO_RUTA;
+        const [a, b] = [tiles[segment], tiles[segment + 1]];
+        sprite.container.position.set(
+          Math.round(a.cx + (b.cx - a.cx) * t),
+          Math.round(a.cy + (b.cy - a.cy) * t) - hop(t),
+        );
+        sprite.container.zIndex = Math.max(depth(a.x, a.y), depth(b.x, b.y)) + 5;
+      },
+      finish: () => placeOn(sprite, last),
+    };
+    sprite.anim.update(0);
+  }
+
+  // Golpe del atacante (embestida o fogonazo) y, al llegar, reacción del objetivo: destello, sacudida,
+  // barra con la vida nueva, número flotante y, si cae, parpadeo y desvanecimiento
+  startAttack(action, now, reduced) {
+    const attacker = this.unitSprites.get(action.unitId);
+    const target = this.unitSprites.get(action.targetId);
+    const to = this.tiles[action.targetPosition];
+    if (!to) return;
+    const from = attacker && this.tiles[attacker.cell];
+
+    if (attacker && from) {
+      const dx = to.cx - from.cx;
+      const dy = to.cy - from.cy;
+      const length = Math.hypot(dx, dy) || 1;
+      if (attacker.unit.range === 1) {
+        if (!reduced) {
+          attacker.anim = {
+            start: now,
+            duration: GOLPE,
+            update: (ms) => {
+              const k = EMBESTIDA * lunge(ms / GOLPE);
+              attacker.container.position.set(from.cx + Math.round((dx / length) * k), from.cy + Math.round((dy / length) * k));
+            },
+            finish: () => placeOn(attacker, from),
+          };
+        }
+      } else {
+        this.spawnMuzzle(from, Math.sign(dx) || 1, attacker.unit.heavy, now, reduced);
       }
     }
+
+    this.spawnDamageNumber(to, action.damage, now + GOLPE, reduced);
+    if (!target) return;
+
+    const { killed } = action;
+    const hpBefore = killed ? target.unit.hp : Math.min(target.unit.maxHp, target.unit.hp + action.damage);
+    const hpAfter = killed ? 0 : target.unit.hp;
+    target.hpShown = hpBefore;
+    drawHpBar(target.hp, { ...target.unit, hp: hpBefore });
+    target.dying = killed;
+
+    let struck = false;
+    const strike = () => {
+      if (struck) return;
+      struck = true;
+      target.hpShown = killed ? 0 : null;
+      drawHpBar(target.hp, { ...target.unit, hp: hpAfter });
+    };
+    target.anim = {
+      start: now,
+      duration: GOLPE + REACCION + (killed ? MUERTE : 0),
+      update: (ms) => {
+        if (ms < GOLPE) return;
+        strike();
+        const reaction = ms - GOLPE;
+        if (reaction < REACCION) {
+          const t = reaction / REACCION;
+          target.flash.visible = blink(t);
+          target.container.x = to.cx + (reduced ? 0 : shake(t));
+          return;
+        }
+        target.flash.visible = false;
+        target.container.x = to.cx;
+        if (killed) {
+          const t = (reaction - REACCION) / MUERTE;
+          target.container.alpha = 1 - easeOutCubic(t);
+          target.container.visible = reduced || blink(t);
+        }
+      },
+      finish: () => {
+        strike();
+        target.flash.visible = false;
+        if (killed) {
+          this.dying.delete(target);
+          target.container.destroy({ children: true });
+        } else {
+          placeOn(target, to);
+        }
+      },
+    };
+  }
+
+  // Fogonazo y humo junto al arma; la artillería, más grandes y a ras del cañón
+  spawnMuzzle(tile, direction, heavy, now, reduced) {
+    const x = tile.cx + direction * (heavy ? 18 : 12);
+    const y = tile.cy - (heavy ? 10 : 30);
+    const zIndex = depth(tile.x, tile.y) + 6;
+
+    const flash = new Graphics()
+      .star(0, 0, 6, heavy ? 11 : 7, heavy ? 4 : 3).fill(hex(PALETTE.muzzleFlash))
+      .circle(0, 0, heavy ? 3 : 2).fill(hex(PALETTE.muzzleFlashCore));
+    flash.position.set(x, y);
+    flash.zIndex = zIndex + 1;
+    this.addEffect(flash, now, GOLPE, () => {});
+
+    const puffs = heavy ? 5 : 3;
+    for (let i = 0; i < puffs; i++) {
+      const radius = (heavy ? 7 : 4) + (i % 2);
+      const offsetX = direction * (i * (heavy ? 6 : 4)) - (heavy ? 6 : 2);
+      const puff = new Graphics()
+        .circle(0, 0, radius).fill(hex(PALETTE.smoke))
+        .circle(-radius / 3, radius / 3, radius / 2).fill(hex(PALETTE.smokeShade));
+      const baseX = x + offsetX;
+      const baseY = y - (i % 2) * 3;
+      puff.position.set(baseX, baseY);
+      puff.zIndex = zIndex;
+      this.addEffect(puff, now + i * 40, HUMO, (t) => {
+        puff.alpha = 0.85 * (1 - t);
+        if (reduced) return;
+        puff.scale.set(1 + 0.8 * easeOutCubic(t));
+        puff.position.set(Math.round(baseX + direction * 4 * t), Math.round(baseY - 8 * t));
+      });
+    }
+  }
+
+  // Número de daño: sube y se desvanece por encima de todo; sigue aunque llegue otra acción
+  spawnDamageNumber(tile, damage, start, reduced) {
+    const text = new Text({
+      text: `-${damage}`,
+      style: {
+        fontFamily: 'Mako Pixel, monospace',
+        fontSize: 18,
+        fill: hex(PALETTE.damage),
+        stroke: { color: hex(PALETTE.outline), width: 4 },
+      },
+    });
+    text.anchor.set(0.5, 1);
+    const baseY = tile.cy - 50;
+    text.position.set(tile.cx, baseY);
+    text.zIndex = Z_NUMEROS;
+    this.addEffect(text, start, NUMERO_DANO, (t) => {
+      text.alpha = t < 0.5 ? 1 : 1 - (t - 0.5) * 2;
+      if (!reduced) text.y = Math.round(baseY - SUBIDA_NUMERO * easeOutCubic(t));
+    });
+  }
+
+  addEffect(display, start, duration, update) {
+    display.eventMode = 'none';
+    display.visible = false;
+    this.world.addChild(display);
+    this.effects.push({ display, start, duration, update });
+  }
+
+  // Lleva al final las animaciones de la acción anterior (posición, destello, barra, caídas pendientes)
+  finishActionAnimations() {
+    for (const sprite of [...this.unitSprites.values(), ...this.dying]) {
+      const { anim } = sprite;
+      if (!anim) continue;
+      sprite.anim = null;
+      anim.finish();
+    }
+  }
+
+  // Avanza animaciones y efectos en cada fotograma; sin ninguno activo, no hace nada
+  tick = () => {
+    const now = performance.now();
+    for (const sprite of [...this.unitSprites.values(), ...this.dying]) {
+      const { anim } = sprite;
+      if (!anim) continue;
+      const ms = now - anim.start;
+      if (ms >= anim.duration) {
+        sprite.anim = null;
+        anim.finish();
+      } else {
+        anim.update(ms);
+      }
+    }
+    if (this.effects.length === 0) return;
+    this.effects = this.effects.filter((effect) => {
+      const ms = now - effect.start;
+      if (ms < 0) return true;
+      if (ms >= effect.duration) {
+        effect.display.destroy();
+        return false;
+      }
+      effect.display.visible = true;
+      effect.update(ms / effect.duration);
+      return true;
+    });
   };
 }
+
+// Figura en reposo sobre su casilla, pintada según su profundidad
+const placeOn = (sprite, tile) => {
+  sprite.container.position.set(tile.cx, tile.cy);
+  sprite.container.zIndex = depth(tile.x, tile.y) + 5;
+  sprite.container.visible = true;
+};
 
 const insetDiamond = (cx, cy, inset) => [
   cx, cy - TILE_H / 2 + inset,
@@ -340,14 +548,19 @@ function drawLadder(g, cx, cy) {
 }
 
 // Texturas compartidas por tipo de unidad, en píxeles reales; el sprite las escala sin suavizado
+// La silueta blanca (mismos píxeles, un solo color) es el destello al recibir un golpe
 const figureTextures = new Map();
-const figureTexture = (type) => {
-  if (!figureTextures.has(type)) {
-    const texture = Texture.from(cachedCanvas(`figure:${type}`, () => unitFigure(type)));
+const figureTexture = (type, silhouette = false) => {
+  const key = `${silhouette ? 'flash' : 'figure'}:${type}`;
+  if (!figureTextures.has(key)) {
+    const build = silhouette
+      ? () => unitFigure(type).map(row => row.map(color => (color ? PALETTE.hitFlash : color)))
+      : () => unitFigure(type);
+    const texture = Texture.from(cachedCanvas(key, build));
     texture.source.scaleMode = 'nearest';
-    figureTextures.set(type, texture);
+    figureTextures.set(key, texture);
   }
-  return figureTextures.get(type);
+  return figureTextures.get(key);
 };
 
 function createUnitSprite(unit) {
@@ -364,9 +577,15 @@ function createUnitSprite(unit) {
   figure.scale.set(FIGURE_SCALE);
   figure.position.set(0, 4);
 
+  const flash = new Sprite(figureTexture(unit.type, true));
+  flash.anchor.set(0.5, 1);
+  flash.scale.set(FIGURE_SCALE);
+  flash.position.set(0, 4);
+  flash.visible = false;
+
   const hp = new Graphics();
-  container.addChild(base, figure, hp);
-  return { container, hp };
+  container.addChild(base, figure, flash, hp);
+  return { container, hp, flash };
 }
 
 function drawHpBar(g, unit) {
