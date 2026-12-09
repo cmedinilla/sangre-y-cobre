@@ -1,17 +1,17 @@
 // src/audio/useGameAudio.js
 // Une la partida con el audio: efectos de cada acción nueva de G.lastAction (sincronizados con su
 // animación), música del bando en turno, avisos de turno y de escala, y tema de victoria o derrota.
-// No suena nada hasta que hay modo (el AudioContext se crea al elegir bando, ver startAudio).
+// Sin modo y con `menu` suena la música del título; el AudioContext se crea en «Pulsa para empezar».
 import { useEffect, useRef } from 'react';
 import { soundCuesFor } from './cues';
 import { setBusEnabled } from './engine';
-import { SIDE_THEME } from './melodies';
+import { MENU_THEME, SIDE_THEME } from './melodies';
 import { playStinger, setTheme } from './music';
 import { playSfx } from './sfx';
 
 const RIVAL = { '0': '1', '1': '0' };
 
-export const useGameAudio = ({ G, ctx, mode, sfxEnabled, musicEnabled }) => {
+export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled }) => {
   const playing = mode !== null;
   const gameover = ctx.gameover ?? null;
   const ladderCount = Object.keys(G.ladders).length;
@@ -51,8 +51,8 @@ export const useGameAudio = ({ G, ctx, mode, sfxEnabled, musicEnabled }) => {
     if (playing && ladderCount > previous) playSfx('escala');
   }, [ladderCount, playing]);
 
-  // Música del bando en turno; se calla antes de elegir bando y al terminar la partida
-  const theme = playing && !gameover ? SIDE_THEME[ctx.currentPlayer] : null;
+  // Música del bando en turno; antes de elegir bando, la del título; se calla al terminar la partida
+  const theme = playing ? (gameover ? null : SIDE_THEME[ctx.currentPlayer]) : menu ? MENU_THEME : null;
   useEffect(() => {
     setTheme(theme);
   }, [theme]);

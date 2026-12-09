@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIDE_THEME, THEMES, midiToFrequency, parseMelody, parseToken, totalBeats } from './melodies';
+import { MENU_THEME, SIDE_THEME, THEMES, midiToFrequency, parseMelody, parseToken, totalBeats } from './melodies';
 
 describe('notación de las melodías', () => {
   it('alturas', () => {
@@ -28,7 +28,7 @@ describe('notación de las melodías', () => {
   });
 
   it('los temas de fondo duran compases enteros y todas sus voces lo mismo', () => {
-    for (const name of Object.values(SIDE_THEME)) {
+    for (const name of [MENU_THEME, ...Object.values(SIDE_THEME)]) {
       const { voices, beatsPerBar } = THEMES[name];
       const lengths = Object.values(voices).map(text => totalBeats(parseMelody(text)));
       expect(lengths[0] % beatsPerBar).toBe(0);

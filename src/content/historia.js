@@ -98,3 +98,47 @@ export const EPILOGUES = {
 
 export const getEpilogue = ({ winner, reason }) =>
   reason === 'eliminacion' ? EPILOGUES.eliminacion[winner] : EPILOGUES[reason];
+
+// Pantalla de título (menús y pantallas fuera de la batalla)
+export const TITLE = {
+  name: 'Sangre y Bronce: 1847',
+  subtitle: 'La batalla de Chapultepec',
+  start: 'Pulsa para empezar',
+  options: {
+    nueva: 'Nueva partida',
+    historia: 'Contexto histórico',
+    ajustes: 'Ajustes',
+    creditos: 'Créditos',
+  },
+};
+
+// Créditos: el proyecto y las tecnologías. Los nombres de las personas los añade el equipo
+export const CREDITS = {
+  title: 'Créditos',
+  intro: 'Sangre y Bronce: 1847 es una prueba de concepto de un juego táctico por turnos sobre la batalla de Chapultepec.',
+  original: 'El arte en pixel y la música de la batalla son originales y se generan en código: no hay imágenes ni grabaciones externas.',
+  // Por verificar: la autoría se atribuye a Genaro Codina (a veces se discute con Fernando Villalpando)
+  // y la fecha varía entre 1891 y 1892 según la fuente
+  music: 'La música del título es un arreglo sintetizado de la Marcha de Zacatecas, de Genaro Codina (c. 1891–1892, dominio público; autoría y fecha por verificar), transcrito de una edición para piano de 1904. Es posterior a la batalla: suena en el menú, no en el campo.',
+  techHeading: 'Hecho con',
+  tech: [
+    'React y Vite',
+    'boardgame.io (motor de turnos)',
+    'PixiJS (tablero isométrico)',
+    'Materia UI (ventanas y menús)',
+    'Web Audio API (música y efectos sintetizados)',
+  ],
+};
+
+// Pantalla de final
+export const ENDING = {
+  victory: 'Victoria',
+  defeat: 'Derrota',
+  victoryOf: 'Victoria de',
+  summaryHeading: 'Resumen de la batalla',
+  rounds: 'Rondas jugadas',
+  losses: 'Bajas',
+  ladders: 'Escalas colocadas',
+  revancha: 'Revancha',
+  menu: 'Menú principal',
+};
