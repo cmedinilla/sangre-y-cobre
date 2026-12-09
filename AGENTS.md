@@ -103,7 +103,15 @@ src/
 │   └── UnitPortrait.jsx    # Retrato de unidad para el panel
 ├── content/historia.js     # Informe de misión, contexto histórico y epílogos
 ├── content/tutorial.js     # Consejos del tutorial de las primeras rondas
+├── audio/                  # Audio sintetizado con Web Audio (sin archivos)
+│   ├── cues.js             # Qué efecto suena para cada G.lastAction y cuándo (puro, probado)
+│   ├── melodies.js         # Temas en notación de texto y parseMelody (puro, probado)
+│   ├── engine.js           # AudioContext perezoso, buses de efectos y música, pausa con la pestaña
+│   ├── sfx.js, music.js    # Recetas de efectos; secuenciador con fundido cruzado
+│   ├── preferences.js      # «Sonido» y «Música» en localStorage
+│   └── useGameAudio.js     # Hook que une la partida con el audio (lo usa Board.jsx)
 ├── ui/Modal.jsx            # Envoltura de Dialog de Materia UI
+├── ui/SoundRoot.jsx        # SoundProvider controlado para recordar «Sonido»
 ├── main.jsx                # Monta la app con SoundProvider y los estilos de Materia UI
 └── App.jsx                 # Cliente boardgame.io (debug solo en desarrollo)
 scripts/render-sprites.mjs  # Genera la lámina de sprites de docs/art/
@@ -148,7 +156,13 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - `--mako-font-size` está bajado a 22 px en `src/index.css` (el valor por defecto, 32 px, no cabe en el panel).
 - Menú de comandos: `<Command value={null} onValueChange={...}>`. Con el valor fijo en `null`, cada clic vuelve a disparar la acción.
 - Diálogos: usa `Modal` de `src/ui/Modal.jsx`. Sin `onClose` no se pueden cerrar con Escape (lo usa la pantalla de fin de partida).
-- Los sonidos de menú vienen de `SoundProvider`; el interruptor de sonido está en el encabezado.
+- Los sonidos de menú vienen de `SoundProvider` (controlado en `src/ui/SoundRoot.jsx`); «Sonido» y «Música» están en el encabezado y se recuerdan en `localStorage`.
+
+### Audio
+
+- Todo es sintetizado con Web Audio; no hay archivos de sonido. El `AudioContext` se crea al elegir bando (`startAudio` en `startBattle`): antes no suena nada. Sin Web Audio, el motor queda mudo y todo es no-op. Con la pestaña oculta se suspende.
+- **Efectos**: `useGameAudio` mira `G.lastAction.id` como el renderizador (no suena en el primer estado ni al reiniciar) y programa `soundCuesFor`, cuyos instantes salen de las constantes de `animations.js`. Si cambias una duración de animación, el sonido la sigue solo. Para un efecto nuevo: receta en `RECIPES` de `sfx.js` y, si depende de una acción, su entrada en `cues.js` con prueba.
+- **Música**: suena el tema del bando en turno (`SIDE_THEME`), con fundido cruzado; al terminar la partida se calla y suena victoria (bando humano ganador, o siempre en dos jugadores) o derrota. Las melodías son texto en `melodies.js` (`G5/8` = sol5 corchea, `R/4` silencio, `x/8` golpe de tambor); cada voz usa el instrumento de `music.js` con su nombre (sin el número final: `cuerdas1` → `cuerdas`); el estilo es orquestal de RPG táctico (sierras filtradas y reverberación), no chiptune, y una prueba exige que los temas de fondo duren compases enteros. Son composiciones originales, no piezas históricas.
 - **Pronóstico**: el daño y su desglose salen de `damageBreakdown` (`rules.js`), la misma función que usa `computeDamage`; la UI no calcula daño. Con una unidad sin mover seleccionada y el cursor sobre un enemigo fuera de tiro, `bestAttackFrom` da la mejor casilla alcanzable (más daño, luego menos pasos) para el pronóstico "tras moverse"; es solo informativo. `withUnitAt` crea el estado hipotético con una unidad en otra casilla (lo usan también la IA y las pruebas).
 - **Turno**: `TurnBanner` muestra ronda, bando y unidades por actuar; `TurnToast` es un aviso CSS que se reinicia con `key={ctx.turn}`, no captura el ratón y con `prefers-reduced-motion` solo cambia la opacidad.
 - **Tutorial**: consejos en el panel durante las rondas 1–3, solo en turno humano. `Board.jsx` registra eventos de lo que hace el jugador (`seleccionar`, `mover`, `actuar`, `finTurno`, `pronosticoTrasMover`, `seleccionarArtilleria`, `entendido:<id>`) con `recordEvent`, y `currentTip` da el primer consejo pendiente del bando. Para añadir un consejo, agrégalo en `src/content/tutorial.js` con su evento (`completesOn`) o `acknowledge: true` si es informativo; si necesita un evento nuevo, emítelo desde el handler de `Board.jsx` que corresponda. La preferencia se guarda en `localStorage` (`sangre-y-bronce:tutorial`).

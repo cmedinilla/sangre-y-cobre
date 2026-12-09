@@ -16,6 +16,9 @@ import { TurnToast } from './TurnToast';
 import { TutorialTip } from './TutorialTip';
 import { acknowledgeEvent, currentTip, initialTutorial, recordEvent } from './tutorial';
 import { loadTutorialEnabled, saveTutorialEnabled } from './tutorialStorage';
+import { startAudio } from '../audio/engine';
+import { MUSICA_KEY, loadPreference, savePreference } from '../audio/preferences';
+import { useGameAudio } from '../audio/useGameAudio';
 import './Board.css';
 
 const RIVAL = { '0': '1', '1': '0' };
@@ -43,6 +46,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const [tutorialEnabled, setTutorialEnabled] = useState(loadTutorialEnabled);
   const [tutorial, setTutorial] = useState(initialTutorial);
   const sound = useSound();
+  // «Música» se recuerda entre visitas; «Sonido» lo guarda SoundProvider en main.jsx
+  const [musicEnabled, setMusicEnabled] = useState(() => loadPreference(MUSICA_KEY));
 
   const gameOver = Boolean(ctx.gameover);
   const aiPlayer = mode?.ai ?? null;
@@ -133,6 +138,13 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     }
   };
 
+  useGameAudio({ G, ctx, mode, sfxEnabled: sound.enabled, musicEnabled });
+
+  const handleMusic = (enabled) => {
+    setMusicEnabled(enabled);
+    savePreference(MUSICA_KEY, enabled);
+  };
+
   // `selected?.id` y no `selected.id`: el React Compiler lee las dependencias de este handler en cada
   // render, incluso cuando no hay unidad seleccionada
   const handleWait = () => {
@@ -149,6 +161,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   };
 
   const startBattle = (ai) => {
+    // El audio necesita un gesto del usuario: se crea aquí, al elegir bando
+    startAudio();
     setMode({ ai });
     setDialog(null);
   };
@@ -231,6 +245,14 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
             aria-label="Sonido"
             checked={sound.enabled}
             onCheckedChange={sound.setEnabled}
+            offLabel="No"
+            onLabel="Sí"
+          />
+          <span className="mako-label">Música</span>
+          <Switch
+            aria-label="Música"
+            checked={musicEnabled}
+            onCheckedChange={handleMusic}
             offLabel="No"
             onLabel="Sí"
           />

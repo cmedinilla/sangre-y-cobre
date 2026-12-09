@@ -7,6 +7,7 @@ export const PASO_RUTA = 120; // cada casilla de la ruta
 export const SALTO_PASO = 3; // px de altura del salto en cada paso
 export const GOLPE = 180; // embestida (ida y vuelta) o fogonazo, hasta que el golpe llega al objetivo
 export const EMBESTIDA = 8; // px que avanza hacia el objetivo
+export const CONTACTO = GOLPE / 2; // la embestida llega a su punto más lejano (el audio suena aquí)
 export const REACCION = 260; // destello y sacudida del objetivo
 export const SACUDIDA = 2; // px de la sacudida
 export const MUERTE = 380; // parpadeo y desvanecimiento de la unidad caída
