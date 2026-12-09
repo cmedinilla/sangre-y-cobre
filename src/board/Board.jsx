@@ -8,12 +8,13 @@ import {
   Gauge, StatTable, Switch, Window, useSound,
 } from '@bruceblay/materia-ui';
 import { Modal } from '../ui/Modal';
+import { IsoBoard } from './IsoBoard';
 import './Board.css';
 
 const SIDE_LABELS = { '0': 'México (Defensores)', '1': 'EEUU (Atacantes)' };
 
 export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
-  const { cells, units, terrain, elevation, map, ladders, scenario } = G;
+  const { cells, units, terrain, elevation, ladders, scenario } = G;
 
   // Estado local de la UI: unidad seleccionada, casilla bajo el cursor y ventana abierta
   const [selectedId, setSelectedId] = useState(null);
@@ -92,17 +93,6 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     : null;
   const inspected = hoveredUnit ?? selected;
 
-  const renderUnit = (unit) => {
-    const hpPercent = (unit.hp / unit.maxHp) * 100;
-    return (
-      <div className={`unit unit--p${unit.player} ${unit.hasActed ? 'unit--done' : ''}`}>
-        <span className="unit__flag">{unit.player === '0' ? '🇲🇽' : '🇺🇸'}</span>
-        <span className="unit__label">{unit.short}</span>
-        <div className="unit__hp"><div style={{ width: `${hpPercent}%` }} /></div>
-      </div>
-    );
-  };
-
   const describeTile = (index) => {
     const extras = [
       scenario.objectives.includes(index) && 'objetivo',
@@ -147,39 +137,15 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
       <div className="game__layout">
         <Window flush className="board-frame">
-          <div
-            className="board"
-            style={{ gridTemplateColumns: `repeat(${map.width}, var(--cell))` }}
-            onContextMenu={(event) => { event.preventDefault(); setSelectedId(null); }}
-            onMouseLeave={() => setHoverIndex(null)}
-          >
-            {cells.map((unitId, index) => {
-              const isTarget = unitId && targets.includes(unitId);
-              const classes = [
-                'cell',
-                `cell--${terrain[index]}`,
-                `cell--h${elevation[index]}`,
-                scenario.objectives.includes(index) && 'cell--objective',
-                reachable.includes(index) && 'cell--reachable',
-                isTarget && 'cell--target',
-                selected?.position === index && 'cell--selected',
-              ].filter(Boolean).join(' ');
-
-              return (
-                <div
-                  key={index}
-                  className={classes}
-                  onClick={() => handleCellClick(index)}
-                  onMouseEnter={() => setHoverIndex(index)}
-                >
-                  <span className="cell__height">{elevation[index]}</span>
-                  {ladders[index] !== undefined && <span className="cell__marker">🪜</span>}
-                  {scenario.objectives.includes(index) && !unitId && <span className="cell__marker">★</span>}
-                  {unitId && renderUnit(units[unitId])}
-                </div>
-              );
-            })}
-          </div>
+          <IsoBoard
+            G={G}
+            reachable={reachable}
+            targets={targets}
+            selectedPosition={selected?.position ?? null}
+            onCellClick={handleCellClick}
+            onCellHover={setHoverIndex}
+            onCancel={() => setSelectedId(null)}
+          />
         </Window>
 
         <aside className="panel">

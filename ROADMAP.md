@@ -59,7 +59,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 
 ## M4 — Presentación
 
-- [ ] Integrar PixiJS en `src/render/PixiCanvas.js` con vista **isométrica**.
+- [x] Integrar PixiJS en `src/render/PixiCanvas.js` con vista **isométrica**.
 - [ ] Dirección de arte definida (pixel art o pintado a mano), paleta, uniformes de época y retratos de unidades.
 - [ ] Animaciones de mover, atacar, recibir daño y morir; números flotantes de daño.
 - [ ] Interfaz de juego en React:
