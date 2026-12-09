@@ -109,3 +109,25 @@ export const chooseAction = (G, playerID) => {
   const { unitId, moveTo, targetId } = best;
   return { unitId, moveTo, targetId };
 };
+
+// Traduce una opción a un move de boardgame.io
+const toMove = ({ unitId, moveTo, targetId }) => {
+  if (moveTo !== null) return { move: 'moveUnit', args: [unitId, moveTo] };
+  if (targetId !== null) return { move: 'attack', args: [unitId, targetId] };
+  return { move: 'wait', args: [unitId] };
+};
+
+// Siguiente move de la IA, uno a la vez: { move: 'moveUnit' | 'attack' | 'wait', args } o null si no queda nada.
+// Una unidad que ya se movió termina su acción antes de que actúe otra; el ataque se decide sobre el estado real.
+export const nextAIMove = (G, playerID) => {
+  const moved = unitsOf(G, playerID).filter(unit => unit.hasMoved && !unit.hasActed).sort(byId)[0];
+  if (moved) {
+    let best = null;
+    for (const option of unitOptions(G, moved.id)) {
+      if (best === null || option.utility > best.utility) best = option;
+    }
+    return toMove(best);
+  }
+  const action = chooseAction(G, playerID);
+  return action && toMove(action);
+};

@@ -139,6 +139,7 @@ openspec/                   # Specs (comportamiento actual) y cambios planeados 
 - Menú de comandos: `<Command value={null} onValueChange={...}>`. Con el valor fijo en `null`, cada clic vuelve a disparar la acción.
 - Diálogos: usa `Modal` de `src/ui/Modal.jsx`. Sin `onClose` no se pueden cerrar con Escape (lo usa la pantalla de fin de partida).
 - Los sonidos de menú vienen de `SoundProvider`; el interruptor de sonido está en el encabezado.
+- **Modo de juego**: `Board.jsx` guarda `mode` (`null` hasta elegir en el informe; `mode.ai` es el bando de la IA o `null` en dos jugadores). En el turno de la IA, un `useEffect` despacha `nextAIMove` de `src/game/ai.js` un move por estado (con `setTimeout`), y la entrada del humano queda bloqueada.
 
 ## CI y despliegue
 

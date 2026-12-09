@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { PLAYER_NAMES } from '../game/ChapultepecGame';
 import { TERRAIN, attackTargets, computeDamage, currentRound, reachableCells } from '../game/rules';
+import { nextAIMove } from '../game/ai';
 import { BRIEFING, HISTORICAL_CONTEXT, getEpilogue } from '../content/historia';
 import {
   Alert, AlertDescription, AlertTitle, Badge, Banner, Button, Command, CommandItem,
@@ -13,6 +14,7 @@ import { UnitPortrait } from '../art/UnitPortrait';
 import './Board.css';
 
 const SIDE_LABELS = { '0': 'México (Defensores)', '1': 'EEUU (Atacantes)' };
+const RIVAL = { '0': '1', '1': '0' };
 
 export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const { cells, units, terrain, elevation, ladders, scenario } = G;
@@ -21,17 +23,22 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const [selectedId, setSelectedId] = useState(null);
   const [hoverIndex, setHoverIndex] = useState(null);
   const [dialog, setDialog] = useState('briefing'); // 'briefing' | 'historia' | null
-  const [started, setStarted] = useState(false);
+  // Modo de juego: null hasta elegirlo en el informe; `ai` es el bando que controla la IA (null en dos jugadores)
+  const [mode, setMode] = useState(null);
   const sound = useSound();
 
+  const gameOver = Boolean(ctx.gameover);
+  const aiPlayer = mode?.ai ?? null;
+  const humanTurn = mode !== null && aiPlayer !== ctx.currentPlayer;
+  const aiTurn = mode !== null && aiPlayer === ctx.currentPlayer && !gameOver;
+
   // La unidad seleccionada puede morir o dejar de ser válida tras un cambio de turno
-  const selected = units[selectedId]?.player === ctx.currentPlayer && !units[selectedId].hasActed
+  const selected = humanTurn && units[selectedId]?.player === ctx.currentPlayer && !units[selectedId].hasActed
     ? units[selectedId]
     : null;
 
   const reachable = selected && !selected.hasMoved ? reachableCells(G, selected.id) : [];
   const targets = selected ? attackTargets(G, selected.id) : [];
-  const gameOver = Boolean(ctx.gameover);
   const round = Math.min(currentRound(ctx), scenario.maxRounds);
 
   useEffect(() => {
@@ -42,8 +49,20 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Turno de la IA: despacha un move por cada estado nuevo hasta que el turno pase al humano.
+  // El timeout deja pintar cada estado intermedio, y la limpieza evita despachos duplicados (StrictMode)
+  useEffect(() => {
+    if (!aiTurn) return undefined;
+    const timer = setTimeout(() => {
+      const next = nextAIMove(G, ctx.currentPlayer);
+      if (next) moves[next.move](...next.args);
+      else events.endTurn();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [aiTurn, G, ctx.currentPlayer, moves, events]);
+
   const handleCellClick = (index) => {
-    if (gameOver) return;
+    if (gameOver || !humanTurn) return;
     const unit = units[cells[index]];
 
     // Clic en una unidad propia que aún puede actuar: seleccionarla (o deseleccionarla)
@@ -72,19 +91,20 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   };
 
   const handleEndTurn = () => {
+    if (!humanTurn) return;
     events.endTurn();
     setSelectedId(null);
   };
 
-  const closeBriefing = () => {
-    setStarted(true);
+  const startBattle = (ai) => {
+    setMode({ ai });
     setDialog(null);
   };
 
   const handleRestart = () => {
     reset();
     setSelectedId(null);
-    setStarted(false);
+    setMode(null);
     setDialog('briefing');
   };
 
@@ -123,6 +143,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
           <span className="mako-label">Ronda</span>
           <span className="mako-num">{round}/{scenario.maxRounds}</span>
           <span>{SIDE_LABELS[ctx.currentPlayer]}</span>
+          {aiTurn && <span className="turn-banner__ai">IA jugando…</span>}
         </Banner>
         <div className="game__sound">
           <span className="mako-label">Sonido</span>
@@ -204,7 +225,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
           <Window className="panel__section panel__menu">
             <Command aria-label="Comandos" value={null} onValueChange={handleCommand}>
               <CommandItem value="esperar" disabled={!selected || gameOver}>Esperar</CommandItem>
-              <CommandItem value="fin" disabled={gameOver}>Fin de turno</CommandItem>
+              <CommandItem value="fin" disabled={gameOver || !humanTurn}>Fin de turno</CommandItem>
               <CommandItem value="informe">Informe de misión</CommandItem>
               <CommandItem value="historia">Contexto histórico</CommandItem>
             </Command>
@@ -212,7 +233,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
 
           <Window className="panel__section">
             <h2 className="mako-label">Objetivo</h2>
-            <p className="objective">{BRIEFING.objectives[ctx.currentPlayer]}</p>
+            <p className="objective">{BRIEFING.objectives[aiPlayer !== null ? RIVAL[aiPlayer] : ctx.currentPlayer]}</p>
           </Window>
 
           <Window className="panel__section">
@@ -228,10 +249,17 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
         <Modal
           title={BRIEFING.title}
           subtitle={BRIEFING.date}
-          onClose={closeBriefing}
-          actions={<Button onClick={closeBriefing} sound="confirm">
-            {started ? 'Volver' : 'Comenzar batalla'}
-          </Button>}
+          // El informe inicial no se cierra sin elegir modo (sin onClose, Escape no lo cierra)
+          onClose={mode ? () => setDialog(null) : undefined}
+          actions={mode ? (
+            <Button onClick={() => setDialog(null)} sound="confirm">Volver</Button>
+          ) : (
+            <>
+              <Button onClick={() => startBattle('1')} sound="confirm">{BRIEFING.modes['0']}</Button>
+              <Button onClick={() => startBattle('0')} sound="confirm">{BRIEFING.modes['1']}</Button>
+              <Button variant="ghost" onClick={() => startBattle(null)} sound="confirm">{BRIEFING.modes.both}</Button>
+            </>
+          )}
         >
           {BRIEFING.intro.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
           <h3 className="mako-label">Objetivos</h3>
@@ -245,6 +273,12 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
           <ul>
             {BRIEFING.controls.map(line => <li key={line}>{line}</li>)}
           </ul>
+          {!mode && (
+            <>
+              <h3 className="mako-label">{BRIEFING.modes.heading}</h3>
+              <p>{BRIEFING.modes.hint}</p>
+            </>
+          )}
         </Modal>
       )}
 

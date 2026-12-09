@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Client } from 'boardgame.io/client';
 import { TurnOrder } from 'boardgame.io/core';
 import { ChapultepecGame, createInitialState } from './ChapultepecGame';
-import { chooseAction, unitOptions } from './ai';
+import { chooseAction, nextAIMove, unitOptions } from './ai';
 import { distance } from './grid';
 import { at, makeState } from './testUtils';
 
@@ -200,6 +200,53 @@ describe('IA de utilidad: decisiones y turnos', () => {
       const action = chooseAction(G, ctx.currentPlayer);
       expect(action).not.toBeNull();
       play(client, action);
+    }
+    expect(['0', '1']).toContain(client.getState().ctx.gameover.winner);
+  });
+});
+
+describe('IA de utilidad: un move a la vez', () => {
+  it('tras mover una unidad, su siguiente move es atacar o esperar con esa misma unidad', () => {
+    const G = makeState({
+      width: 4, height: 1,
+      units: [['mx', 'infanteriaMx', '0', 0, 0], ['us', 'infanteriaUs', '1', 3, 0]],
+    });
+    expect(nextAIMove(G, '0')).toEqual({ move: 'moveUnit', args: ['mx', at(G, 2, 0)] });
+    G.cells[0] = null;
+    G.cells[at(G, 2, 0)] = 'mx';
+    G.units.mx.position = at(G, 2, 0);
+    G.units.mx.hasMoved = true;
+    expect(nextAIMove(G, '0')).toEqual({ move: 'attack', args: ['mx', 'us'] });
+  });
+
+  it('termina primero la unidad que ya se movió aunque otra tenga mejor opción', () => {
+    const G = makeState({
+      width: 5, height: 1,
+      units: [
+        ['a', 'cadete', '0', 0, 0],
+        ['b', 'infanteriaMx', '0', 3, 0],
+        ['us', 'tirador', '1', 4, 0],
+      ],
+    });
+    G.units.a.hasMoved = true;
+    expect(nextAIMove(G, '0')).toEqual({ move: 'wait', args: ['a'] });
+  });
+
+  it('devuelve null cuando todas las unidades del bando actuaron', () => {
+    const G = makeState({ units: [['mx', 'cadete', '0', 0, 0], ['us', 'tirador', '1', 4, 4]] });
+    G.units.mx.hasActed = true;
+    expect(nextAIMove(G, '0')).toBeNull();
+  });
+
+  it('juega una partida completa en Chapultepec despachando un move a la vez', () => {
+    const client = Client({ game: ChapultepecGame, numPlayers: 2 });
+    client.start();
+    for (let steps = 0; !client.getState().ctx.gameover; steps++) {
+      expect(steps).toBeLessThan(2000);
+      const { G, ctx } = client.getState();
+      const next = nextAIMove(G, ctx.currentPlayer);
+      expect(next).not.toBeNull();
+      dispatch(client, next.move, ...next.args);
     }
     expect(['0', '1']).toContain(client.getState().ctx.gameover.winner);
   });
