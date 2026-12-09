@@ -25,11 +25,60 @@ Con una unidad seleccionada, el tablero SHALL resaltar las casillas alcanzables 
 - **THEN** la unidad se mueve ahí y sigue seleccionada
 
 ### Requirement: Panel de unidad y pronóstico
-El panel SHALL mostrar la unidad bajo el cursor (o la seleccionada): retrato, nombre, bando, barra de HP, ataque, defensa, movimiento, alcance y terreno. Al pasar el cursor sobre un enemigo atacable, el panel MUST mostrar el daño pronosticado e indicar si lo elimina.
+El panel SHALL mostrar la unidad bajo el cursor (o la seleccionada): retrato, nombre, bando, barra de HP, ataque, defensa, movimiento, alcance, su estado en el turno si es del bando en turno (puede moverse, ya se movió o ya actuó) y la altura y cobertura de su casilla. Al pasar el cursor sobre un enemigo atacable, el panel MUST mostrar el daño pronosticado con su desglose, la vida del objetivo antes y después, e indicar si lo elimina.
 
 #### Scenario: Pronóstico letal
 - **WHEN** el daño pronosticado iguala o supera la vida del objetivo
-- **THEN** el pronóstico muestra "(eliminado)"
+- **THEN** el pronóstico muestra "(eliminado)" y la vida después en 0
+
+#### Scenario: Desglose del pronóstico
+- **WHEN** el jugador apunta desde más alto a un enemigo en el bosque
+- **THEN** el pronóstico muestra el +1 de altura y el −1 de cobertura, y su total coincide con el daño que hace el ataque
+
+#### Scenario: Estado de la unidad
+- **WHEN** el cursor pasa sobre una unidad propia que ya se movió pero no ha atacado
+- **THEN** el panel indica "Ya se movió"
+
+#### Scenario: Alcance desde la altura
+- **WHEN** el panel muestra un tirador o la artillería
+- **THEN** indica que gana +1 de alcance al disparar hacia una casilla más baja
+
+### Requirement: Pronóstico tras moverse
+Con una unidad seleccionada que aún no se movió, al pasar el cursor sobre un enemigo que no puede atacar desde su casilla pero sí desde alguna casilla alcanzable, el panel SHALL mostrar el pronóstico desde la mejor de esas casillas y el tablero MUST marcarla. La mejor casilla MUST ser la de más daño y, si empatan, la de menos pasos; el orden de desempate es estable. El pronóstico MUST NOT mover ni atacar por sí solo.
+
+#### Scenario: Enemigo fuera de alcance
+- **WHEN** una infantería seleccionada pasa el cursor sobre un enemigo a tres casillas
+- **THEN** el panel muestra el pronóstico como "tras moverse" y el tablero marca la casilla desde donde atacaría
+
+#### Scenario: Inalcanzable
+- **WHEN** ningún movimiento posible deja al enemigo a tiro
+- **THEN** no se muestra pronóstico ni casilla marcada
+
+#### Scenario: Artillería
+- **WHEN** la artillería seleccionada pasa el cursor sobre un enemigo fuera de su alcance
+- **THEN** no hay pronóstico tras moverse, porque la artillería no ataca después de moverse
+
+### Requirement: Indicador de turno
+El encabezado SHALL mostrar, además de la ronda y el bando en turno, cuántas unidades de ese bando faltan por actuar sobre las que tiene. Al empezar cada turno, el tablero MUST mostrar durante menos de dos segundos un aviso con la ronda y el bando, sin bloquear la entrada; con "reducir movimiento" el aviso aparece y desaparece sin desplazarse.
+
+#### Scenario: Unidades por actuar
+- **WHEN** México tiene 8 unidades y 5 ya actuaron
+- **THEN** el encabezado muestra "Por actuar 3/8"
+
+#### Scenario: Cambio de turno
+- **WHEN** termina el turno de México y empieza el de EEUU
+- **THEN** aparece sobre el tablero un aviso "Ronda N · Turno de EEUU" que se va solo
+
+### Requirement: Registro de combate
+Cada entrada del registro SHALL distinguirse por bando (colores de México y EEUU) y por tipo: los cambios de ronda MUST verse como separadores, y las caídas y las escalas MUST destacarse. Las entradas más recientes van arriba y los textos no cambian. Cada entrada MUST conservar su identidad al llegar entradas nuevas, también cuando el registro llega a su límite.
+
+#### Scenario: Ataque de EEUU
+- **WHEN** una unidad de EEUU ataca
+- **THEN** la entrada "<atacante> ataca a <objetivo>: -N HP" aparece arriba con el color de EEUU
+
+#### Scenario: Caída
+- **WHEN** una unidad cae
+- **THEN** la entrada "<nombre> ha caído" se destaca del resto
 
 ### Requirement: Menú de comandos
 El panel SHALL ofrecer un menú con "Esperar" (activo solo con una unidad seleccionada), "Fin de turno", "Informe de misión" y "Contexto histórico". Cada elección MUST ejecutarse siempre, aunque se repita la misma opción.

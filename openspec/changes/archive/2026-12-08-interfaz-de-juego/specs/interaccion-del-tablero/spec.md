@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Panel de unidad y pronóstico
-El panel SHALL mostrar la unidad bajo el cursor (o la seleccionada): retrato, nombre, bando, barra de HP, ataque, defensa, movimiento, alcance, su estado en el turno (puede moverse, ya se movió o ya actuó) y la altura y cobertura de su casilla. Al pasar el cursor sobre un enemigo atacable, el panel MUST mostrar el daño pronosticado con su desglose, la vida del objetivo antes y después, e indicar si lo elimina.
+El panel SHALL mostrar la unidad bajo el cursor (o la seleccionada): retrato, nombre, bando, barra de HP, ataque, defensa, movimiento, alcance, su estado en el turno si es del bando en turno (puede moverse, ya se movió o ya actuó) y la altura y cobertura de su casilla. Al pasar el cursor sobre un enemigo atacable, el panel MUST mostrar el daño pronosticado con su desglose, la vida del objetivo antes y después, e indicar si lo elimina.
 
 #### Scenario: Pronóstico letal
 - **WHEN** el daño pronosticado iguala o supera la vida del objetivo

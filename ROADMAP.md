@@ -70,6 +70,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 - [ ] Tutorial integrado en los primeros 2–3 turnos.
 - [ ] Audio: música de época (marchas, guitarra) y efectos de mosquete y cañón.
 - [ ] Menú principal, pausa y pantallas de victoria y derrota.
+- [ ] Que el panel lateral quepa junto al tablero a 1280 px de ancho (hoy pasa debajo: tablero de 944 px + panel de 320 px).
 
 ## M5 — Distribución
 

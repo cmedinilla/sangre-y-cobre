@@ -7,7 +7,7 @@ Define cómo se dibuja el tablero en vista isométrica con PixiJS, separado de l
 ## Requirements
 
 ### Requirement: Separación de responsabilidades
-El renderizador SHALL limitarse a dibujar el estado que recibe (`G`, casillas alcanzables, objetivos y casilla seleccionada) y a emitir eventos de clic, cursor y cancelación. MUST NOT importar reglas ni modificar el estado del juego.
+El renderizador SHALL limitarse a dibujar el estado que recibe (`G`, casillas alcanzables, objetivos, casilla seleccionada y casilla de vista previa) y a emitir eventos de clic, cursor y cancelación. MUST NOT importar reglas ni modificar el estado del juego.
 
 #### Scenario: Clic en una casilla
 - **WHEN** el jugador hace clic en una casilla
@@ -88,3 +88,10 @@ La animación de una acción, sin contar el número flotante, SHALL durar como m
 #### Scenario: Reducir movimiento en un ataque letal
 - **WHEN** el sistema pide reducir el movimiento y un ataque elimina al objetivo
 - **THEN** el atacante no embiste, el objetivo no se sacude, el número aparece sin subir y la figura se desvanece sin parpadear
+
+### Requirement: Casilla de vista previa
+Cuando recibe una casilla de vista previa, el renderizador SHALL marcarla con un contorno distinto del de la selección, los objetivos y las casillas alcanzables, y MUST quitar la marca cuando deja de recibirla.
+
+#### Scenario: Pronóstico tras moverse
+- **WHEN** el tablero de React pasa una casilla de vista previa
+- **THEN** esa casilla se ve marcada hasta que el cursor deja al enemigo
