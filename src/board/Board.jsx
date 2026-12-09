@@ -9,6 +9,7 @@ import {
 } from '@bruceblay/materia-ui';
 import { Modal } from '../ui/Modal';
 import { IsoBoard } from './IsoBoard';
+import { UnitPortrait } from '../art/UnitPortrait';
 import './Board.css';
 
 const SIDE_LABELS = { '0': 'México (Defensores)', '1': 'EEUU (Atacantes)' };
@@ -153,12 +154,19 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
             <h2 className="mako-label">Unidad</h2>
             {inspected ? (
               <>
-                <p className="unit-name">
-                  {inspected.name}
-                  <Badge variant={inspected.player === '0' ? 'cyan' : 'yellow'}>
-                    {PLAYER_NAMES[inspected.player]}
-                  </Badge>
-                </p>
+                <div className="unit-card">
+                  <UnitPortrait
+                    type={inspected.type}
+                    player={inspected.player}
+                    label={`Retrato: ${inspected.name}`}
+                  />
+                  <div className="unit-card__info">
+                    <p className="unit-name">{inspected.name}</p>
+                    <Badge variant={inspected.player === '0' ? 'cyan' : 'yellow'}>
+                      {PLAYER_NAMES[inspected.player]}
+                    </Badge>
+                  </div>
+                </div>
                 <Gauge variant="hp" label="HP" value={inspected.hp} max={inspected.maxHp} />
                 <StatTable
                   className="stats"
