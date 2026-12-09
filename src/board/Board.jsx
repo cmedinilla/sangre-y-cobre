@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { PLAYER_NAMES } from '../game/ChapultepecGame';
 import { TERRAIN, attackTargets, computeDamage, currentRound, reachableCells } from '../game/rules';
 import { describeAIMove, nextAIMove } from '../game/ai';
+import { actionDuration } from '../render/animations';
 import { BRIEFING, HISTORICAL_CONTEXT, getEpilogue } from '../content/historia';
 import {
   Alert, AlertDescription, AlertTitle, Badge, Banner, Button, Command, CommandItem,
@@ -21,6 +22,8 @@ const RIVAL = { '0': '1', '1': '0' };
 const PAUSA_INICIO_TURNO = 700;
 const DURACION_ANUNCIO = 650;
 const PAUSA_ENTRE_ACCIONES = 450;
+// Margen tras la animación de la acción anterior antes de anunciar la siguiente (spec: Esperar a las animaciones)
+const MARGEN_TRAS_ANIMACION = 120;
 
 export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const { cells, units, terrain, elevation, ladders, scenario } = G;
@@ -71,15 +74,17 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   const turnStarted = Object.values(units)
     .some(unit => unit.player === ctx.currentPlayer && (unit.hasMoved || unit.hasActed));
 
+  const pauseAfterAction = Math.max(PAUSA_ENTRE_ACCIONES, actionDuration(G.lastAction) + MARGEN_TRAS_ANIMACION);
+
   useEffect(() => {
     if (!aiTurn || announce) return undefined;
     const timer = setTimeout(() => {
       const next = nextAIMove(G, ctx.currentPlayer);
       if (next) setAiPreview({ G, next, announce: describeAIMove(G, next) });
       else events.endTurn();
-    }, turnStarted ? PAUSA_ENTRE_ACCIONES : PAUSA_INICIO_TURNO);
+    }, turnStarted ? pauseAfterAction : PAUSA_INICIO_TURNO);
     return () => clearTimeout(timer);
-  }, [aiTurn, announce, turnStarted, G, ctx.currentPlayer, events]);
+  }, [aiTurn, announce, turnStarted, pauseAfterAction, G, ctx.currentPlayer, events]);
 
   useEffect(() => {
     if (!announce) return undefined;

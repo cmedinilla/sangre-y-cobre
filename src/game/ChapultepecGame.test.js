@@ -178,3 +178,44 @@ describe('ChapultepecGame', () => {
     expect(client.getState().ctx.gameover).toEqual({ winner: '0', reason: 'resistencia' });
   });
 });
+
+describe('última acción', () => {
+  it('no hay última acción al empezar', () => {
+    expect(createInitialState().lastAction).toBeNull();
+  });
+
+  it('registra el movimiento con la ruta de menor costo', () => {
+    const client = makeClient(twoVsOne);
+    client.moves.moveUnit('mx', at(client.getState().G, 2, 0));
+    const { G } = client.getState();
+    expect(G.lastAction).toEqual({ id: 1, type: 'move', unitId: 'mx', path: [at(G, 0, 0), at(G, 1, 0), at(G, 2, 0)] });
+  });
+
+  it('registra el ataque letal aunque el objetivo ya no esté, con números crecientes', () => {
+    const client = makeClient({
+      width: 2, height: 1,
+      units: [['mx', 'infanteriaMx', '0', 0, 0], ['us', 'tirador', '1', 1, 0]],
+    });
+    client.moves.attack('mx', 'us');
+    expect(client.getState().G.lastAction).toEqual({
+      id: 1, type: 'attack', unitId: 'mx', targetId: 'us', targetPosition: 1, damage: 5, killed: false,
+    });
+    client.moves.wait('us');
+    expect(client.getState().G.lastAction).toEqual({ id: 2, type: 'wait', unitId: 'us' });
+    client.moves.attack('mx', 'us');
+    const { G } = client.getState();
+    expect(G.units.us).toBeUndefined();
+    expect(G.lastAction).toEqual({
+      id: 3, type: 'attack', unitId: 'mx', targetId: 'us', targetPosition: 1, damage: 5, killed: true,
+    });
+  });
+
+  it('un move rechazado no cambia la última acción', () => {
+    const client = makeClient(twoVsOne);
+    client.moves.moveUnit('mx', at(client.getState().G, 1, 0));
+    const before = client.getState().G.lastAction;
+    client.moves.moveUnit('mx', at(client.getState().G, 2, 0)); // ya se movió
+    client.moves.attack('mx', 'us'); // fuera de alcance
+    expect(client.getState().G.lastAction).toEqual(before);
+  });
+});

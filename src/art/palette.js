@@ -57,6 +57,14 @@ export const PALETTE = {
   wallStone: '#6a625a',
   rock: '#5c534a',
   objective: '#b8a274',
+
+  // Efectos de combate (animaciones del tablero)
+  muzzleFlash: '#fff4b0', // fogonazo de mosquete y cañón
+  muzzleFlashCore: '#ffffff',
+  smoke: '#c9c4b8', // humo de pólvora negra
+  smokeShade: '#8f8a80',
+  damage: '#ff5a4a', // número flotante de daño
+  hitFlash: '#ffffff', // destello del objetivo al recibir el golpe
 };
 
 export const hex = (color) => Number.parseInt(color.slice(1), 16);
