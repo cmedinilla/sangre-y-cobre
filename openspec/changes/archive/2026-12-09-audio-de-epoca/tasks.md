@@ -21,4 +21,4 @@
 - [x] 4.1 Actualizar `AGENTS.md` (carpeta `src/audio/`, cómo se sincroniza con las animaciones, cómo añadir un efecto o una melodía) y marcar `[x]` la tarea de audio en `ROADMAP.md`; verificar leyendo el diff.
 - [x] 4.2 Probar con `npm run build && npx vite preview` una partida completa con audio, sin errores en la consola, y una con `AudioContext` deshabilitado (sobrescrito en la consola) para el escenario "Sin Web Audio".
 - [x] 4.3 Verificación final: `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate` pasan; reportar cualquier fallo tal cual.
-- [ ] 4.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `audio` en `openspec/specs/`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
+- [x] 4.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `audio` en `openspec/specs/`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.

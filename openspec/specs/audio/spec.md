@@ -1,0 +1,66 @@
+# audio Specification
+
+## Purpose
+
+Define el audio de la partida: los efectos de combate sincronizados con las animaciones, la música de cada bando, los avisos de turno y de final, los controles para activarlos y cómo se comporta el juego cuando el audio no está disponible.
+
+## Requirements
+
+### Requirement: Efectos de combate
+Con los efectos activos, cada acción nueva de `G.lastAction` SHALL sonar sincronizada con su animación: pasos al moverse, y al atacar un disparo de mosquete (alcance mayor que 1), un cañonazo (artillería) o un golpe cuerpo a cuerpo (alcance 1), seguido del impacto en el objetivo y, si lo elimina, de su caída. El primer estado de la partida y el reinicio MUST NOT sonar.
+
+#### Scenario: Cañonazo
+- **WHEN** la artillería ataca a una unidad
+- **THEN** suena un cañonazo al salir el fogonazo y un impacto cuando el objetivo destella
+
+#### Scenario: Unidad eliminada
+- **WHEN** un ataque elimina al objetivo
+- **THEN** tras el impacto suena la caída
+
+#### Scenario: Reinicio
+- **WHEN** el jugador pulsa «Jugar de nuevo»
+- **THEN** no suena ningún efecto por las unidades que vuelven a su sitio
+
+### Requirement: Música por bando
+Con la música activa y la partida empezada, SHALL sonar en bucle el tema del bando en turno: con sonido orquestal de RPG táctico: una marcha de metales, cuerdas, tambor militar y timbales para EEUU, y un vals de guitarra punteada, violín y cuerdas para México. Al cambiar de bando MUST hacerse un fundido cruzado, no un corte. La música MUST NOT sonar antes de que el jugador elija bando.
+
+#### Scenario: Cambio de turno
+- **WHEN** termina el turno de EEUU y empieza el de México
+- **THEN** la marcha se desvanece mientras entra el vals
+
+#### Scenario: Antes de elegir bando
+- **WHEN** el informe de misión está abierto al cargar la demo
+- **THEN** no suena música
+
+### Requirement: Avisos
+Con los efectos activos, SHALL sonar un aviso corto al empezar cada turno y al colocar una escala. Al terminar la partida la música de fondo MUST detenerse y sonar un tema breve de victoria si ganó el bando del jugador humano, o de derrota si perdió; en dos jugadores suena el de victoria.
+
+#### Scenario: Derrota
+- **WHEN** el jugador defiende como México y EEUU ocupa el Caballero Alto
+- **THEN** la música se detiene y suena el tema de derrota
+
+#### Scenario: Escala
+- **WHEN** la unidad de asalto coloca una escala en el muro
+- **THEN** suena el aviso de escala
+
+### Requirement: Controles de audio
+El encabezado SHALL tener dos interruptores: «Sonido» para los efectos (incluidos los de los menús) y «Música». Ambos MUST aplicarse al instante y recordarse entre visitas; si no se puede guardar la preferencia, funcionan igual sin recordarla.
+
+#### Scenario: Apagar la música
+- **WHEN** el jugador apaga «Música» durante la partida
+- **THEN** la música se desvanece y los efectos siguen sonando
+
+#### Scenario: Volver a la demo
+- **WHEN** el jugador apagó «Música» y vuelve a abrir la demo
+- **THEN** el interruptor «Música» aparece apagado
+
+### Requirement: Audio no disponible
+Si el navegador no ofrece Web Audio o bloquea el audio, el juego SHALL funcionar igual, sin errores y sin sonido. Con la pestaña oculta el audio MUST pausarse y reanudarse al volver.
+
+#### Scenario: Sin Web Audio
+- **WHEN** el navegador no tiene `AudioContext`
+- **THEN** la partida se juega sin sonido y sin errores en la consola
+
+#### Scenario: Pestaña oculta
+- **WHEN** el jugador cambia de pestaña con la música sonando
+- **THEN** la música se pausa y sigue al volver a la pestaña
