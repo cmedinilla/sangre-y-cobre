@@ -20,7 +20,7 @@ export const SettingsDialog = ({ sound, onSound, music, onMusic, tutorial, onTut
     actions={<Button variant="ghost" sound="cancel" onClick={onClose}>Volver</Button>}
   >
     <Setting label="Sonido" hint="Efectos de combate y de los menús." checked={sound} onChange={onSound} />
-    <Setting label="Música" hint="Tema de cada bando." checked={music} onChange={onMusic} />
+    <Setting label="Música" hint="Marcha del título y tema de cada bando." checked={music} onChange={onMusic} />
     <Setting label="Tutorial" hint="Consejos durante las tres primeras rondas." checked={tutorial} onChange={onTutorial} />
   </Modal>
 );
@@ -33,6 +33,7 @@ export const CreditsDialog = ({ onClose }) => (
   >
     <p>{CREDITS.intro}</p>
     <p>{CREDITS.original}</p>
+    <p>{CREDITS.music}</p>
     <h3 className="mako-label">{CREDITS.techHeading}</h3>
     <ul>
       {CREDITS.tech.map(line => <li key={line}>{line}</li>)}

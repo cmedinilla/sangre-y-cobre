@@ -262,6 +262,24 @@
   font-size: 20px;
 }
 
+.title-screen__prompt {
+  margin: 8px 0 4px;
+  animation: title-prompt 1.6s steps(2, jump-none) infinite;
+}
+
+@keyframes title-prompt {
+  from { opacity: 1; }
+  to { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-screen__prompt { animation: none; }
+}
+
+.title-screen--inicio {
+  cursor: pointer;
+}
+
 .title-screen .mako-command,
 .title-screen [role='listbox'] {
   text-align: left;

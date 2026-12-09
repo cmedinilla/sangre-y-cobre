@@ -1,15 +1,26 @@
 ## Purpose
 
-Define las pantallas que rodean a la batalla: el título con el que abre la demo, los ajustes, los créditos, la pausa durante la partida y las pantallas de victoria y derrota con el resumen de la batalla.
+Define las pantallas que rodean a la batalla: la pantalla «Pulsa para empezar», el título con el que abre la demo, los ajustes, los créditos, la pausa durante la partida y las pantallas de victoria y derrota con el resumen de la batalla.
 
 ## ADDED Requirements
 
-### Requirement: Pantalla de título
-Al cargar la demo SHALL mostrarse una pantalla de título con el nombre del juego sobre el tablero difuminado y las opciones «Nueva partida», «Contexto histórico», «Ajustes» y «Créditos». Mientras está abierta, el tablero MUST NOT aceptar clics, la IA MUST NOT actuar y no MUST sonar música.
+### Requirement: Pulsa para empezar
+Al cargar la demo SHALL mostrarse, antes del título, una pantalla con el nombre del juego y la invitación «Pulsa para empezar». Un clic o cualquier tecla MUST abrir la pantalla de título; ese gesto es el que permite crear el audio del navegador. Mientras está abierta MUST NOT sonar nada.
 
 #### Scenario: Abrir la demo
 - **WHEN** alguien abre la demo
-- **THEN** ve la pantalla de título y no el informe de misión
+- **THEN** ve «Pulsa para empezar», sin música, y no el informe de misión
+
+#### Scenario: Empezar
+- **WHEN** el jugador hace clic o pulsa una tecla en esa pantalla
+- **THEN** se abre la pantalla de título y empieza su música
+
+### Requirement: Pantalla de título
+Tras «Pulsa para empezar» SHALL mostrarse una pantalla de título con el nombre del juego sobre el tablero difuminado y las opciones «Nueva partida», «Contexto histórico», «Ajustes» y «Créditos». Mientras está abierta, el tablero MUST NOT aceptar clics y la IA MUST NOT actuar.
+
+#### Scenario: Volver al título
+- **WHEN** el jugador sale al menú desde la pausa
+- **THEN** ve la pantalla de título, no «Pulsa para empezar»
 
 #### Scenario: Nueva partida
 - **WHEN** el jugador elige «Nueva partida»
@@ -20,11 +31,15 @@ Al cargar la demo SHALL mostrarse una pantalla de título con el nombre del jueg
 - **THEN** vuelve a la pantalla de título
 
 ### Requirement: Ajustes y créditos
-«Ajustes» SHALL abrir una ventana con los interruptores «Sonido», «Música» y «Tutorial», con el mismo efecto y la misma preferencia guardada que sus equivalentes del encabezado y del informe. «Créditos» SHALL mostrar el nombre del proyecto y las tecnologías usadas, e indicar que el arte y la música son originales y generados en código. Ambas ventanas MUST cerrarse con «Volver» o Escape y volver a donde se abrieron.
+«Ajustes» SHALL abrir una ventana con los interruptores «Sonido», «Música» y «Tutorial», con el mismo efecto y la misma preferencia guardada que sus equivalentes del encabezado y del informe. «Créditos» SHALL mostrar el proyecto, las tecnologías, que el arte y la música de batalla son originales y generados en código, y la *Marcha de Zacatecas* del título como obra de dominio público. Ambas ventanas MUST cerrarse con «Volver» o Escape y volver a donde se abrieron.
 
 #### Scenario: Apagar la música en ajustes
 - **WHEN** el jugador apaga «Música» en Ajustes
 - **THEN** el interruptor «Música» del encabezado también aparece apagado
+
+#### Scenario: Música del título en los créditos
+- **WHEN** el jugador abre «Créditos»
+- **THEN** la *Marcha de Zacatecas* aparece acreditada como dominio público, con su autoría y fecha marcadas por verificar
 
 #### Scenario: Escape en créditos
 - **WHEN** los créditos están abiertos desde el título y el jugador pulsa Escape

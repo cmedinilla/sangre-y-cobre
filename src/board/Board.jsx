@@ -16,6 +16,7 @@ import { TurnBanner } from './TurnBanner';
 import { TurnToast } from './TurnToast';
 import { TutorialTip } from './TutorialTip';
 import { TitleScreen } from './TitleScreen';
+import { StartScreen } from './StartScreen';
 import { CreditsDialog, SettingsDialog } from './SettingsDialog';
 import { ConfirmDialog, PauseMenu } from './PauseMenu';
 import { EndScreen } from './EndScreen';
@@ -43,9 +44,9 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   // Estado local de la UI: unidad seleccionada, casilla bajo el cursor y ventana abierta
   const [selectedId, setSelectedId] = useState(null);
   const [hoverIndex, setHoverIndex] = useState(null);
-  // Ventana abierta: 'titulo' | 'briefing' | 'historia' | 'ajustes' | 'creditos' | 'pausa'
+  // Ventana abierta: 'inicio' («Pulsa para empezar») | 'titulo' | 'briefing' | 'historia' | 'ajustes' | 'creditos' | 'pausa'
   // | 'confirmar-reinicio' | 'confirmar-salida' | null. `returnTo` es la ventana a la que vuelve «Volver»
-  const [dialog, setDialog] = useState('titulo');
+  const [dialog, setDialog] = useState('inicio');
   const [returnTo, setReturnTo] = useState(null);
   // Modo de juego: null hasta elegirlo en el informe; `ai` es el bando que controla la IA (null en dos jugadores)
   const [mode, setMode] = useState(null);
@@ -155,7 +156,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     }
   };
 
-  useGameAudio({ G, ctx, mode, sfxEnabled: sound.enabled, musicEnabled });
+  useGameAudio({ G, ctx, mode, menu: dialog !== 'inicio', sfxEnabled: sound.enabled, musicEnabled });
 
   const handleMusic = (enabled) => {
     setMusicEnabled(enabled);
@@ -177,8 +178,14 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     setSelectedId(null);
   };
 
+  // «Pulsa para empezar»: el gesto que deja crear el audio; desde aquí suena la música del título
+  const handleStart = () => {
+    startAudio();
+    setDialog('titulo');
+  };
+
   const startBattle = (ai) => {
-    // El audio necesita un gesto del usuario: se crea aquí, al elegir bando
+    // Por si el contexto quedó suspendido; no cuesta nada si ya existe
     startAudio();
     setMode({ ai });
     setDialog(null);
@@ -194,7 +201,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     setDialog(null);
   };
 
-  // «Salir al menú» y «Menú principal»: descarta la partida; sin modo, la IA no juega y la música se calla
+  // «Salir al menú» y «Menú principal»: descarta la partida; sin modo, la IA no juega y vuelve la música del título
   const exitToTitle = () => {
     reset();
     setTutorial(initialTutorial());
@@ -279,7 +286,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
   };
 
   return (
-    <div className={dialog === 'titulo' ? 'game game--titulo' : 'game'}>
+    <div className={dialog === 'titulo' || dialog === 'inicio' ? 'game game--titulo' : 'game'}>
       <header className="game__header">
         <Window badge className="game__title">
           <h1>Sangre y Bronce: Chapultepec</h1>
@@ -426,6 +433,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
         </Modal>
       )}
 
+      {dialog === 'inicio' && <StartScreen onStart={handleStart} />}
       {dialog === 'titulo' && <TitleScreen onSelect={handleTitle} />}
 
       {dialog === 'ajustes' && (

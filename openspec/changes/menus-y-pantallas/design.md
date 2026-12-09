@@ -59,6 +59,13 @@ Un `Modal` sin `onClose` no encaja (es una pantalla, no un diálogo). Componente
 
 Queda «Esperar», «Fin de turno» y «Pausa». «Pausa» está activa también en el turno de la IA y deshabilitada con la partida terminada.
 
+### 8. «Pulsa para empezar» y música del título
+
+- `dialog` arranca en `'inicio'`: `StartScreen` (mismo envoltorio que el título) espera un `pointerdown` o una tecla en `window`, llama a `startAudio()` y pasa a `'titulo'`. Sin ese gesto el navegador no deja sonar el `AudioContext`, por eso la pantalla existe. «Salir al menú» vuelve a `'titulo'`, no a `'inicio'`.
+- `useGameAudio` recibe `menu` (verdadero cuando `dialog !== 'inicio'` y no hay `mode`). El tema es `SIDE_THEME[currentPlayer]` con partida, `'titulo'` con `menu`, si no `null`; `setTheme` ya hace el fundido cruzado.
+- `THEMES.titulo` es un arreglo de la *Marcha de Zacatecas* transcrito de la reducción para piano publicada en Chicago (National Music Co., 1904; IMSLP #664750, dominio público): la introducción de trompetas y la primera sección (32 compases, 2/4), metales en la melodía, cuerdas en los acordes a contratiempo, bajo de marcha y tambor. Es una reducción: el trío y la sección de clarines quedan fuera. La marcha es de c. 1891–1892, unos 44 años después de 1847: se presenta como música del menú, no como música de la batalla. La autoría (Genaro Codina; a veces se discute con Fernando Villalpando) y la fecha se marcan "por verificar" en los créditos.
+- La prueba de temas de fondo (compases enteros, voces de igual duración) se extiende a `titulo`.
+
 ## Risks / Trade-offs
 
 - [Escape cierra una ventana y abre la pausa a la vez] → El manejador global comprueba el estado anterior al evento (decisión 2) y hay un escenario de prueba en el navegador.

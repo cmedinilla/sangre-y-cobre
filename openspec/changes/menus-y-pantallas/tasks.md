@@ -14,6 +14,13 @@
 - [x] 3.2 Escape (deseleccionar, si no abrir la pausa; sin abrirla al cerrar otra ventana), «Pausa» en el menú de comandos en lugar de «Informe de misión» y «Contexto histórico», «Reiniciar batalla» y «Salir al menú» con confirmación. Verificar en `npm run dev` los escenarios de "Pausa", "Reiniciar y salir con confirmación" y "Pausa durante el turno de la IA" (el move anunciado no se ejecuta hasta continuar).
 - [x] 3.3 Pantalla de final con «Revancha» (mismo modo, sin informe), «Menú principal» y «Contexto histórico», en lugar del epílogo actual. Verificar en `npm run dev` una derrota como México contra la IA (titular, estilo, resumen y revancha), una victoria y una partida de dos jugadores (forzando el final desde la consola si hace falta), y que tras la revancha no suenan efectos espurios y el tutorial empieza de nuevo.
 
+## 5. Música del título y «Pulsa para empezar»
+
+- [x] 5.1 Añadir `THEMES.titulo` a `src/audio/melodies.js` (Marcha de Zacatecas: introducción y primera sección, 2/4) y extender la prueba de temas de fondo a `titulo`.
+- [x] 5.2 `useGameAudio` con `menu`: tema del título antes de elegir bando, fundido al tema del bando al empezar y vuelta al título al salir.
+- [x] 5.3 `StartScreen` («Pulsa para empezar») con `dialog` inicial `'inicio'`; clic o tecla llaman a `startAudio()` y abren el título. Créditos con la marcha (autoría y fecha por verificar). Verificar en `npm run dev`: sin música antes del clic, marcha en el título, fundido al elegir bando, vuelta al salir.
+- [x] 5.4 Actualizar `AGENTS.md` (audio y ventanas) y repetir la verificación final (`npm run lint`, `npm test`, `npm run build`, `npm run spec:validate`).
+
 ## 4. Cierre
 
 - [x] 4.1 Actualizar `AGENTS.md` (ventanas y flujo de la partida, `battleSummary.js`, nuevos componentes) y marcar `[x]` la tarea del menú en `ROADMAP.md`; verificar leyendo el diff.

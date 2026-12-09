@@ -2,8 +2,8 @@
 // Temas musicales en texto, como los sprites: cada token es una nota `<nombre><octava>/<figura>`
 // (C5/8 = do5 corchea; F#4/4. = fa#4 negra con puntillo), `R/<figura>` un silencio y `x/<figura>`
 // un golpe de percusión. Las figuras se cuentan en negras: /1 = 4, /2 = 2, /4 = 1, /8 = 0,5, /16 = 0,25.
-// Las melodías son composiciones originales "al estilo de" (marcha orquestal; vals de guitarra y cuerdas);
-// no reproducen piezas históricas.
+// Los temas de batalla y de final son composiciones originales "al estilo de" (marcha orquestal; vals de
+// guitarra y cuerdas). La única pieza histórica es la del título, la Marcha de Zacatecas (dominio público).
 
 const PITCH_CLASS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -96,5 +96,52 @@ export const THEMES = {
   },
 };
 
-// Temas que suenan en bucle de fondo, por bando
+// Música del título: arreglo de la Marcha de Zacatecas (c. 1891–1892, dominio público; autoría y fecha
+// por verificar), transcrito de la reducción para piano de National Music Co., Chicago, 1904 (IMSLP #664750).
+// Es una reducción: introducción de trompetas y primera sección (32 compases); sin el trío ni los clarines.
+// Cada compás de 2/4 lleva un acorde (C, G, F o Dm) para las cuerdas a contratiempo y el bajo de marcha.
+const ZACATECAS = {
+  intro: [
+    'G4/4 G4/16 E4/16 G4/16 C5/16', 'G4/4 G4/16 E4/16 G4/16 C5/16',
+    'G4/16 E4/16 G4/16 C5/16 G4/16 E4/16 G4/16 C5/16', 'G4/8 G4/16 G4/16 G4/8 G4/8',
+    'G4/8 G#4/8 A4/8 B4/8', 'C5/8 R/8 R/4', 'R/8 G4/8 A4/8 B4/8',
+  ],
+  marcha: [
+    'C5/8 R/8 R/8 B4/8', 'A4/8 R/8 R/8 E4/8', 'R/8 G5/16 G5/16 G5/8 G5/8', 'G5/8 G4/8 A4/8 B4/8',
+    'C5/8 R/8 R/8 B4/8', 'A4/8 R/8 R/8 E4/8', 'R/8 F5/16 F5/16 F5/8 F5/8', 'F5/8 G4/8 G4/8 G#4/8',
+    'A4/8 R/8 R/8 G#4/8', 'B4/8 R/8 R/8 Bb4/8', 'R/8 G5/16 G5/16 G5/8 G5/8', 'F5/8 G4/8 G4/8 G#4/8',
+    'A4/8 R/8 R/8 C5/8', 'C5/8 R/8 R/8 A4/8', 'R/8 G5/16 G5/16 G5/8 G5/8', 'G5/8 G4/8 A4/8 B4/8',
+    'C5/8 R/8 R/8 B4/8', 'A4/8 R/8 R/8 E4/8', 'R/8 G5/16 G5/16 G5/8 G5/8', 'G5/8 G4/8 A4/8 B4/8',
+    'C5/8 R/8 R/8 B4/8', 'A4/8 R/8 R/8 E4/8', 'R/8 A5/16 A5/16 A5/8 A5/8', 'A5/8 B4/16 A4/16 G#4/8 A4/8',
+    'D6/2', 'B5/4 G5/4', 'G5/2', 'G4/8 A4/16 G4/16 F#4/8 G4/8', 'F5/2', 'E5/4 D5/4', 'C5/2', 'C5/8 R/8 R/4',
+  ],
+  // Un acorde por compás: introducción y marcha
+  acordes: 'C C C G G C G ' +
+    'C C C G C C G G F G G G F C C G C C C G C C F F Dm G C G F G C C',
+};
+// Acorde → [nota alta, nota baja] de las cuerdas, [fundamental, quinta] del bajo
+const ACORDE = {
+  C: { cuerdas: ['G4', 'E4'], bajo: ['C3', 'G2'] },
+  G: { cuerdas: ['F4', 'D4'], bajo: ['G2', 'D3'] },
+  F: { cuerdas: ['A4', 'F4'], bajo: ['F2', 'C3'] },
+  Dm: { cuerdas: ['A4', 'F4'], bajo: ['D3', 'A2'] },
+};
+const acordes = ZACATECAS.acordes.trim().split(/\s+/);
+const porCompas = (fn) => acordes.map((acorde, i) => fn(ACORDE[acorde], i < ZACATECAS.intro.length)).join(' | ');
+
+THEMES.titulo = {
+  tempo: 112,
+  beatsPerBar: 2,
+  voices: {
+    metal: [...ZACATECAS.intro, ...ZACATECAS.marcha].join(' | '),
+    // En la introducción las cuerdas sostienen; en la marcha, acordes a contratiempo
+    cuerdas1: porCompas(({ cuerdas }, intro) => (intro ? `${cuerdas[0]}/2` : `R/8 ${cuerdas[0]}/8 R/8 ${cuerdas[0]}/8`)),
+    cuerdas2: porCompas(({ cuerdas }, intro) => (intro ? `${cuerdas[1]}/2` : `R/8 ${cuerdas[1]}/8 R/8 ${cuerdas[1]}/8`)),
+    bajo: porCompas(({ bajo }) => `${bajo[0]}/8 R/8 ${bajo[1]}/8 R/8`),
+    tambor: porCompas((_, intro) => (intro ? 'x/16 x/16 x/16 x/16 x/8 R/8' : 'x/8 x/16 x/16 x/8 x/8')),
+  },
+};
+
+// Temas que suenan en bucle de fondo: el del título y uno por bando
+export const MENU_THEME = 'titulo';
 export const SIDE_THEME = { '0': 'mexico', '1': 'eeuu' };
