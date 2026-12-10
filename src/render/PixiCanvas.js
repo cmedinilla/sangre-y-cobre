@@ -69,6 +69,8 @@ export class IsoRenderer {
     this.seenFirstState = false;
     this.dying = new Set();
     this.effects = [];
+    // Velocidad del juego del último estado: cada animación y efecto guarda la suya al empezar
+    this.speed = 1;
   }
 
   async init(element) {
@@ -125,7 +127,8 @@ export class IsoRenderer {
 
   handlePointerLeave = () => this.setHover(null);
 
-  // view: { G, reachable: number[], targets: unitId[], selectedPosition: number | null, previewPosition?: number | null }
+  // view: { G, reachable: number[], targets: unitId[], selectedPosition: number | null, previewPosition?: number | null,
+  //         speed?: 1 | 2 | 4, instant?: boolean }. `instant` (turno de la IA saltado) aplica las acciones sin animarlas
   render(view) {
     if (!this.app) {
       this.pending = view;
@@ -143,9 +146,11 @@ export class IsoRenderer {
     if (actionId !== this.lastActionId) this.finishActionAnimations();
     this.lastActionId = actionId;
     this.seenFirstState = true;
+    this.speed = view.speed ?? 1;
 
     this.drawOverlays(view);
-    this.drawUnits(view, fresh ? action : null);
+    // Sin acción que animar, las figuras se colocan y las caídas se retiran al instante, como en un reinicio
+    this.drawUnits(view, fresh && !view.instant ? action : null);
   }
 
   // El terreno no cambia durante la partida: se construye una sola vez
@@ -291,6 +296,7 @@ export class IsoRenderer {
     }
     sprite.anim = {
       start: now,
+      speed: this.speed,
       duration: PASO_RUTA * steps,
       update: (ms) => {
         const segment = Math.min(steps - 1, Math.floor(ms / PASO_RUTA));
@@ -324,6 +330,7 @@ export class IsoRenderer {
         if (!reduced) {
           attacker.anim = {
             start: now,
+            speed: this.speed,
             duration: GOLPE,
             update: (ms) => {
               const k = EMBESTIDA * lunge(ms / GOLPE);
@@ -337,7 +344,7 @@ export class IsoRenderer {
       }
     }
 
-    this.spawnDamageNumber(to, action.damage, now + GOLPE, reduced);
+    this.spawnDamageNumber(to, action.damage, now + GOLPE / this.speed, reduced);
     if (!target) return;
 
     const { killed } = action;
@@ -356,6 +363,7 @@ export class IsoRenderer {
     };
     target.anim = {
       start: now,
+      speed: this.speed,
       duration: GOLPE + REACCION + (killed ? MUERTE : 0),
       update: (ms) => {
         if (ms < GOLPE) return;
@@ -412,7 +420,7 @@ export class IsoRenderer {
       const baseY = y - (i % 2) * 3;
       puff.position.set(baseX, baseY);
       puff.zIndex = zIndex;
-      this.addEffect(puff, now + i * 40, HUMO, (t) => {
+      this.addEffect(puff, now + (i * 40) / this.speed, HUMO, (t) => {
         puff.alpha = 0.85 * (1 - t);
         if (reduced) return;
         puff.scale.set(1 + 0.8 * easeOutCubic(t));
@@ -446,7 +454,7 @@ export class IsoRenderer {
     display.eventMode = 'none';
     display.visible = false;
     this.world.addChild(display);
-    this.effects.push({ display, start, duration, update });
+    this.effects.push({ display, start, duration, update, speed: this.speed });
   }
 
   // Lleva al final las animaciones de la acción anterior (posición, destello, barra, caídas pendientes)
@@ -465,7 +473,8 @@ export class IsoRenderer {
     for (const sprite of [...this.unitSprites.values(), ...this.dying]) {
       const { anim } = sprite;
       if (!anim) continue;
-      const ms = now - anim.start;
+      // Tiempo transcurrido en ms a velocidad ×1: las duraciones de animations.js no se tocan
+      const ms = (now - anim.start) * (anim.speed ?? 1);
       if (ms >= anim.duration) {
         sprite.anim = null;
         anim.finish();
@@ -475,7 +484,7 @@ export class IsoRenderer {
     }
     if (this.effects.length === 0) return;
     this.effects = this.effects.filter((effect) => {
-      const ms = now - effect.start;
+      const ms = (now - effect.start) * effect.speed;
       if (ms < 0) return true;
       if (ms >= effect.duration) {
         effect.display.destroy();

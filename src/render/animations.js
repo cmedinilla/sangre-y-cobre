@@ -2,7 +2,7 @@
 // Duraciones y curvas de las animaciones del tablero. Puro (sin Pixi): lo usan el renderizador y Board.jsx,
 // que espera a que termine la animación de cada acción de la IA antes de anunciar la siguiente.
 
-// Duraciones (ms)
+// Duraciones (ms) a velocidad ×1
 export const PASO_RUTA = 120; // cada casilla de la ruta
 export const SALTO_PASO = 3; // px de altura del salto en cada paso
 export const GOLPE = 180; // embestida (ida y vuelta) o fogonazo, hasta que el golpe llega al objetivo
@@ -15,11 +15,14 @@ export const NUMERO_DANO = 900; // número flotante: sube y se desvanece (no cue
 export const SUBIDA_NUMERO = 16; // px que sube el número
 export const HUMO = 600; // el humo se disipa sin bloquear (no cuenta en la duración de la acción)
 
-// Duración de la animación de una acción de G.lastAction, sin el número flotante ni el humo
-export const actionDuration = (action) => {
+// Las duraciones de arriba son a velocidad ×1. La velocidad del juego (×1, ×2, ×4) las divide
+export const scaled = (ms, speed = 1) => ms / speed;
+
+// Duración de la animación de una acción de G.lastAction a la velocidad dada, sin el número flotante ni el humo
+export const actionDuration = (action, speed = 1) => {
   if (!action) return 0;
-  if (action.type === 'move') return PASO_RUTA * Math.max(0, (action.path?.length ?? 1) - 1);
-  if (action.type === 'attack') return GOLPE + REACCION + (action.killed ? MUERTE : 0);
+  if (action.type === 'move') return scaled(PASO_RUTA * Math.max(0, (action.path?.length ?? 1) - 1), speed);
+  if (action.type === 'attack') return scaled(GOLPE + REACCION + (action.killed ? MUERTE : 0), speed);
   return 0;
 };
 

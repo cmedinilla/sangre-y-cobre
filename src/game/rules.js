@@ -14,7 +14,8 @@ export const TERRAIN = {
   penasco:  { label: 'Peñasco',  moveCost: 0, cover: 0, passable: false, blocksSight: false },
 };
 
-// Subir un nivel cuesta 1 punto extra; no se puede subir más de un nivel por paso
+// Subir un nivel cuesta 1 punto extra; no se puede subir más de un nivel por paso.
+// Solo se cambia de nivel entre dos rampas o entrando o saliendo de un muro (ver changesLevel): el resto es acantilado
 const CLIMB_COST = 1;
 const MAX_CLIMB = 1;
 const BASE_DAMAGE = 2;
@@ -23,12 +24,17 @@ const BASE_DAMAGE = 2;
 export const canUseWall = (G, unit, index) =>
   G.terrain[index] === 'muro' && (unit.climbsWalls || G.ladders[index] === unit.player);
 
+// Un desnivel se cruza (subiendo o bajando) solo de rampa a rampa o por un muro (con escalas); si no, es un acantilado
+const changesLevel = (G, from, to) =>
+  (G.terrain[from] === 'rampa' && G.terrain[to] === 'rampa') || G.terrain[from] === 'muro' || G.terrain[to] === 'muro';
+
 // Costo de que `unit` entre a `to` desde `from`, o Infinity si no puede
 export const stepCost = (G, unit, from, to) => {
   const terrain = TERRAIN[G.terrain[to]];
   if (!terrain.passable && !canUseWall(G, unit, to)) return Infinity;
   const climb = G.elevation[to] - G.elevation[from];
   if (climb > MAX_CLIMB) return Infinity;
+  if (climb !== 0 && !changesLevel(G, from, to)) return Infinity;
   return terrain.moveCost + (climb > 0 ? climb * CLIMB_COST : 0);
 };
 

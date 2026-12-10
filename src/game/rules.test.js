@@ -19,9 +19,13 @@ describe('movimiento', () => {
     const G = makeState({
       width: 5, height: 1,
       units: [['a', 'infanteriaUs', '1', 0, 0]],
-      overrides: { '1,0': { elevation: 1 }, '2,0': { elevation: 1, terrain: 'bosque' } },
+      overrides: {
+        '0,0': { terrain: 'rampa' },
+        '1,0': { terrain: 'rampa', elevation: 1 },
+        '2,0': { elevation: 1, terrain: 'bosque' },
+      },
     });
-    // Subir a (1,0) cuesta 2; entrar al bosque cuesta 2 más
+    // Subir por la rampa a (1,0) cuesta 2; entrar al bosque cuesta 2 más
     const reachable = reachableCells(G, 'a');
     expect(reachable).toContain(at(G, 1, 0));
     expect(reachable).not.toContain(at(G, 2, 0));
@@ -36,6 +40,51 @@ describe('movimiento', () => {
     const reachable = reachableCells(G, 'a');
     expect(reachable).not.toContain(at(G, 1, 0));
     expect(reachable).not.toContain(at(G, 0, 1));
+  });
+
+  it('un desnivel fuera de la rampa es un acantilado, al subir y al bajar', () => {
+    // Planicie de altura 1 junto a una planicie y una rampa de altura 2
+    const up = makeState({
+      width: 3, height: 2,
+      units: [['a', 'infanteriaUs', '1', 1, 1]],
+      overrides: {
+        '0,0': { elevation: 2 }, '1,0': { elevation: 2, terrain: 'rampa' }, '2,0': { elevation: 2 },
+        '0,1': { elevation: 1 }, '1,1': { elevation: 1 }, '2,1': { elevation: 1 },
+      },
+    });
+    expect(reachableCells(up, 'a').sort((x, y) => x - y)).toEqual([at(up, 0, 1), at(up, 2, 1)]);
+
+    // Bajar de una planicie de altura 2 a una de altura 1 tampoco se puede
+    const down = makeState({
+      width: 2, height: 1,
+      units: [['a', 'infanteriaUs', '1', 0, 0]],
+      overrides: { '0,0': { elevation: 2 }, '1,0': { elevation: 1 } },
+    });
+    expect(reachableCells(down, 'a')).toEqual([]);
+  });
+
+  it('de rampa a rampa se sube y se baja', () => {
+    const G = makeState({
+      width: 3, height: 1,
+      units: [['a', 'infanteriaUs', '1', 1, 0]],
+      overrides: {
+        '0,0': { terrain: 'rampa' },
+        '1,0': { terrain: 'rampa', elevation: 1 },
+        '2,0': { terrain: 'rampa', elevation: 2 },
+      },
+    });
+    expect(reachableCells(G, 'a').sort((x, y) => x - y)).toEqual([at(G, 0, 0), at(G, 2, 0)]);
+  });
+
+  it('se sube a un muro desde cualquier terreno, con el costo del muro más la subida', () => {
+    // Asalto con escalas (movimiento 3) en una planicie de altura 3 junto a un muro de altura 4: 2 + 1
+    const G = makeState({
+      width: 3, height: 1,
+      units: [['esc', 'escalador', '1', 0, 0]],
+      overrides: { '0,0': { elevation: 3 }, '1,0': { terrain: 'muro', elevation: 4 }, '2,0': { terrain: 'castillo', elevation: 4 } },
+    });
+    expect(reachableCells(G, 'esc')).toEqual([at(G, 1, 0)]);
+    expect(movePath(G, 'esc', at(G, 1, 0))).toEqual([at(G, 0, 0), at(G, 1, 0)]);
   });
 
   it('atraviesa aliados pero no enemigos, y no termina en casillas ocupadas', () => {
@@ -270,11 +319,11 @@ describe('mejor ataque tras moverse', () => {
   });
 
   it('prefiere más daño y, si empata, menos pasos', () => {
-    // El enemigo en (2,1) se alcanza desde (1,1), (2,0) o (3,1); (2,0) está más alta: +1 de altura
+    // El enemigo en (2,1) se alcanza desde (1,1), (2,0) o (3,1); (2,0), en lo alto de una rampa, da +1 de altura
     const G = makeState({
       width: 4, height: 2,
       units: [['a', 'infanteriaUs', '1', 0, 0], ['mx', 'cadete', '0', 2, 1]],
-      overrides: { '2,0': { elevation: 1 } },
+      overrides: { '1,0': { terrain: 'rampa' }, '2,0': { terrain: 'rampa', elevation: 1 } },
     });
     expect(bestAttackFrom(G, 'a', 'mx').cell).toBe(at(G, 2, 0));
   });
