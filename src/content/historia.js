@@ -106,7 +106,9 @@ export const TITLE = {
   name: 'Sangre y Bronce: 1847',
   subtitle: 'La batalla de Chapultepec',
   start: 'Pulsa para empezar',
+  // «Continuar» solo aparece con una partida guardada (src/board/saveStorage.js)
   options: {
+    continuar: 'Continuar',
     nueva: 'Nueva partida',
     historia: 'Contexto histórico',
     ajustes: 'Ajustes',
