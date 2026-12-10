@@ -7,7 +7,7 @@ Define el audio de la partida: los efectos de combate sincronizados con las anim
 ## Requirements
 
 ### Requirement: Efectos de combate
-Con los efectos activos, cada acción nueva de `G.lastAction` SHALL sonar sincronizada con su animación: pasos al moverse, y al atacar un disparo de mosquete (alcance mayor que 1), un cañonazo (artillería) o un golpe cuerpo a cuerpo (alcance 1), seguido del impacto en el objetivo y, si lo elimina, de su caída. El primer estado de la partida y el reinicio MUST NOT sonar.
+Con los efectos activos, cada acción nueva de `G.lastAction` SHALL sonar sincronizada con su animación a la velocidad elegida: pasos al moverse, y al atacar un disparo de mosquete (alcance mayor que 1), un cañonazo (artillería) o un golpe cuerpo a cuerpo (alcance 1), seguido del impacto en el objetivo y, si lo elimina, de su caída. El primer estado de la partida, el reinicio y las acciones saltadas del turno de la IA MUST NOT sonar.
 
 #### Scenario: Cañonazo
 - **WHEN** la artillería ataca a una unidad
@@ -20,6 +20,14 @@ Con los efectos activos, cada acción nueva de `G.lastAction` SHALL sonar sincro
 #### Scenario: Reinicio
 - **WHEN** el jugador pulsa «Revancha» o «Reiniciar batalla»
 - **THEN** no suena ningún efecto por las unidades que vuelven a su sitio
+
+#### Scenario: Pasos a doble velocidad
+- **WHEN** la velocidad es ×2 y una unidad recorre 3 casillas
+- **THEN** los tres pasos suenan a la mitad del intervalo que a ×1, cada uno al llegar a su casilla
+
+#### Scenario: Turno saltado
+- **WHEN** el jugador salta el turno de la IA
+- **THEN** no suena ningún efecto por las acciones saltadas
 
 ### Requirement: Música por bando
 Con la música activa y la partida empezada, SHALL sonar en bucle el tema del bando en turno: con sonido orquestal de RPG táctico: una marcha de metales, cuerdas, tambor militar y timbales para EEUU, y un vals de guitarra punteada, violín y cuerdas para México. Al cambiar de bando MUST hacerse un fundido cruzado, no un corte. Antes de elegir bando suena la música del título, nunca un tema de bando.

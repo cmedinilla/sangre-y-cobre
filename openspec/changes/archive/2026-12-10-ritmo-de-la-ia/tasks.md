@@ -38,4 +38,4 @@
   Verificar leyendo el diff y que el informe muestra la línea.
 - [x] 5.2 Probar con `npm run build && npx vite preview` una partida como EEUU a ×2 hasta la ronda 3, saltando al menos un turno de México, sin errores en la consola.
 - [x] 5.3 Verificación final: `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate` pasan; reportar cualquier fallo tal cual.
-- [ ] 5.4 Archivar el cambio con `openspec-archive-change`, que actualiza `modo-de-juego`, `render-isometrico`, `audio` y `menus-y-pantallas` en `openspec/specs/`, y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
+- [x] 5.4 Archivar el cambio con `openspec-archive-change`, que actualiza `modo-de-juego`, `render-isometrico`, `audio` y `menus-y-pantallas` en `openspec/specs/`, y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
