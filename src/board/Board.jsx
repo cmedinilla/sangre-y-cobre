@@ -22,6 +22,9 @@ import { EndScreen } from './EndScreen';
 import { battleSummary, endingHeadline } from './battleSummary';
 import { acknowledgeEvent, currentTip, initialTutorial, recordEvent } from './tutorial';
 import { aiDelay, announceDuration } from './aiPacing';
+import { resolveTap } from './touch';
+import { useDisplayMode } from './useDisplayMode';
+import { RotateNotice } from './RotateNotice';
 import { loadSpeed, saveSpeed } from './speedStorage';
 import { loadTutorialEnabled, saveTutorialEnabled } from './tutorialStorage';
 import { startAudio } from '../audio/engine';
@@ -38,9 +41,12 @@ export const ChapultepecBoard = ({
 }) => {
   const { cells, units, scenario } = G;
 
-  // Estado local de la UI: unidad seleccionada, casilla bajo el cursor y ventana abierta
+  // Estado local de la UI: unidad seleccionada, casilla bajo el cursor (o enfocada con el dedo) y ventana abierta
   const [selectedId, setSelectedId] = useState(null);
   const [hoverIndex, setHoverIndex] = useState(null);
+  // Si la casilla de hoverIndex se enfocó con el dedo: { turn, selectedId } del momento del toque. Con el dedo no
+  // hay un `pointerover` que la corrija, así que el foco caduca solo al cambiar el turno o la selección
+  const [touchFocus, setTouchFocus] = useState(null);
   // Ventana abierta: 'inicio' («Pulsa para empezar») | 'titulo' | 'briefing' | 'historia' | 'ajustes' | 'creditos' | 'pausa'
   // | 'confirmar-reinicio' | 'confirmar-salida' | null. `returnTo` es la ventana a la que vuelve «Volver»
   const [dialog, setDialog] = useState('inicio');
@@ -59,12 +65,15 @@ export const ChapultepecBoard = ({
   const [speed, setSpeed] = useState(loadSpeed);
   // Turno de la IA que el jugador pidió saltar (ctx.turn), o null. El salto acaba solo al cambiar de turno
   const [skipTurn, setSkipTurn] = useState(null);
+  // Dispositivo (spec juego-en-movil): dedo como puntero principal, ventana baja y teléfono en vertical
+  const { coarse, compact, rotate } = useDisplayMode();
 
   const gameOver = Boolean(ctx.gameover);
   const aiPlayer = mode?.ai ?? null;
   const humanTurn = mode !== null && aiPlayer !== ctx.currentPlayer;
-  // Con la batalla en marcha, cualquier ventana abierta viene de la pausa: la IA y el tablero se detienen
-  const paused = mode !== null && !gameOver && dialog !== null;
+  // Con la batalla en marcha, cualquier ventana abierta viene de la pausa: la IA y el tablero se detienen.
+  // El aviso para girar el teléfono detiene igual, sin abrir ventana: al girar, todo sigue donde estaba
+  const paused = mode !== null && !gameOver && (dialog !== null || rotate);
   const aiTurn = mode !== null && aiPlayer === ctx.currentPlayer && !gameOver && !paused;
   // Saltando el turno de la IA: sin anuncios, pausas, animaciones ni efectos de combate. La pausa lo detiene
   // (aiTurn es falso) y al continuar sigue, porque el salto es de este turno
@@ -74,6 +83,12 @@ export const ChapultepecBoard = ({
   const selected = humanTurn && units[selectedId]?.player === ctx.currentPlayer && !units[selectedId].hasActed
     ? units[selectedId]
     : null;
+
+  const touchFocusStale = touchFocus !== null
+    && (touchFocus.turn !== ctx.turn || touchFocus.selectedId !== (selected?.id ?? null));
+  // La casilla que hace de cursor: la del ratón o la enfocada con el dedo (si no caducó)
+  const pointIndex = touchFocusStale ? null : hoverIndex;
+  const focusPosition = touchFocus !== null && !touchFocusStale ? hoverIndex : null;
 
   const reachable = selected && !selected.hasMoved ? reachableCells(G, selected.id) : [];
   const targets = selected ? attackTargets(G, selected.id) : [];
@@ -90,7 +105,7 @@ export const ChapultepecBoard = ({
   // Escape: deselecciona; sin selección, con la batalla en marcha, abre la pausa. Si había una ventana
   // abierta al pulsarlo, la cierra su propio diálogo (Radix) y aquí no se hace nada. Se escucha en captura en
   // window para leer el DOM antes de que Radix cierre la ventana (si no, la pausa se reabriría al cerrarla)
-  const canPause = mode !== null && !gameOver && dialog === null;
+  const canPause = mode !== null && !gameOver && dialog === null && !rotate;
   // Espacio salta el turno de la IA (solo en su turno y sin ventanas abiertas). Fuera de las ventanas nunca
   // activa el control con foco: un Espacio de más tras el salto no debe pulsar «Fin de turno» (Enter sí lo hace)
   const turn = ctx.turn;
@@ -155,7 +170,53 @@ export const ChapultepecBoard = ({
   // Registra lo que hace el bando humano en turno; el tutorial avanza con estos eventos
   const tutorialEvent = (event) => setTutorial(state => recordEvent(state, ctx.currentPlayer, event));
 
-  const handleCellClick = (index) => {
+  const clearTouchFocus = () => {
+    setHoverIndex(null);
+    setTouchFocus(null);
+  };
+
+  // Con el dedo (spec juego-en-movil): el primer toque enfoca y el segundo, sobre la misma casilla, mueve o ataca.
+  // La decisión es de touch.js; aquí solo se despacha con los mismos moves y eventos del tutorial que el clic
+  const handleTap = (index) => {
+    if (gameOver || paused || mode === null) return;
+    const unit = units[cells[index]];
+    const tap = resolveTap({
+      index,
+      focus: focusPosition,
+      unit,
+      selected,
+      currentPlayer: ctx.currentPlayer,
+      humanTurn,
+      reachable,
+      targets,
+    });
+    if (tap.type === 'focus') {
+      handleHover(index);
+      setTouchFocus({ turn: ctx.turn, selectedId: selected?.id ?? null });
+      return;
+    }
+    clearTouchFocus();
+    if (tap.type === 'select') {
+      tutorialEvent('seleccionar');
+      if (unit.heavy) tutorialEvent('seleccionarArtilleria');
+      setSelectedId(unit.id);
+    } else if (tap.type === 'deselect' || tap.type === 'cancel') {
+      setSelectedId(null);
+    } else if (tap.type === 'attack') {
+      moves.attack(selected?.id, unit.id);
+      tutorialEvent('actuar');
+      setSelectedId(null);
+    } else if (tap.type === 'move') {
+      moves.moveUnit(selected?.id, index);
+      tutorialEvent('mover');
+    }
+  };
+
+  const handleCellClick = (index, detail) => {
+    if (detail?.touch) {
+      handleTap(index);
+      return;
+    }
     if (gameOver || !humanTurn || paused) return;
     const unit = units[cells[index]];
 
@@ -284,7 +345,7 @@ export const ChapultepecBoard = ({
     else openFrom('pausa', option);
   };
 
-  const hoveredUnit = units[cells[hoverIndex]];
+  const hoveredUnit = units[cells[pointIndex]];
   const announcedTarget = announce?.targetId != null ? units[announce.targetId] : null;
 
   // Pronóstico: enemigo a tiro bajo el cursor; si no, desde la mejor casilla a la que podría moverse
@@ -313,6 +374,12 @@ export const ChapultepecBoard = ({
     }
   };
 
+  // El ratón manda: un hover real sustituye al foco del dedo (portátiles con pantalla táctil)
+  const handleMouseHover = (index) => {
+    setTouchFocus(null);
+    handleHover(index);
+  };
+
   const setTutorialPreference = (enabled) => {
     setTutorialEnabled(enabled);
     saveTutorialEnabled(enabled);
@@ -336,20 +403,29 @@ export const ChapultepecBoard = ({
     else if (command === 'saltar' && aiTurn) setSkipTurn(ctx.turn);
   };
 
+  const turnBanner = (
+    <TurnBanner
+      round={round}
+      maxRounds={scenario.maxRounds}
+      player={ctx.currentPlayer}
+      pending={pending}
+      total={sideUnits.length}
+      aiTurn={aiTurn}
+      compact={compact}
+    />
+  );
+
+  const gameClass = ['game', (dialog === 'titulo' || dialog === 'inicio') && 'game--titulo', compact && 'game--compacta']
+    .filter(Boolean).join(' ');
+
   return (
-    <div className={dialog === 'titulo' || dialog === 'inicio' ? 'game game--titulo' : 'game'}>
-      <header className="game__header">
+    <div className={gameClass}>
+      {/* En el diseño compacto no hay encabezado: «Sonido» y «Música» siguen en Ajustes y el turno va sobre el tablero */}
+      {!compact && <header className="game__header">
         <Window badge className="game__title">
           <h1>Sangre y Bronce: Chapultepec</h1>
         </Window>
-        <TurnBanner
-          round={round}
-          maxRounds={scenario.maxRounds}
-          player={ctx.currentPlayer}
-          pending={pending}
-          total={sideUnits.length}
-          aiTurn={aiTurn}
-        />
+        {turnBanner}
         <div className="game__sound">
           <span className="mako-label">Sonido</span>
           <Switch
@@ -368,10 +444,11 @@ export const ChapultepecBoard = ({
             onLabel="Sí"
           />
         </div>
-      </header>
+      </header>}
 
       <div className="game__layout">
         <Window flush className="board-frame">
+          {compact && <div className="board-frame__turn">{turnBanner}</div>}
           <TurnToast turnKey={ctx.turn} round={round} player={ctx.currentPlayer} active={mode !== null && !gameOver} />
           <IsoBoard
             G={G}
@@ -379,10 +456,11 @@ export const ChapultepecBoard = ({
             targets={boardTargets}
             selectedPosition={boardSelectedPosition}
             previewPosition={previewPosition}
+            focusPosition={focusPosition}
             speed={speed}
             instant={skipping}
             onCellClick={handleCellClick}
-            onCellHover={handleHover}
+            onCellHover={handleMouseHover}
             onCancel={() => setSelectedId(null)}
           />
         </Window>
@@ -392,13 +470,14 @@ export const ChapultepecBoard = ({
             <TutorialTip
               {...tutorialStep}
               player={ctx.currentPlayer}
+              touch={coarse}
               onAcknowledge={() => tutorialEvent(acknowledgeEvent(tutorialStep.tip.id))}
               onClose={() => setTutorialPreference(false)}
             />
           )}
 
           <Window className="panel__section">
-            <UnitPanel G={G} unit={inspected} hoverIndex={hoverIndex} currentPlayer={ctx.currentPlayer} />
+            <UnitPanel G={G} unit={inspected} hoverIndex={pointIndex} currentPlayer={ctx.currentPlayer} />
           </Window>
 
           {forecast && <Forecast {...forecast} />}
@@ -450,7 +529,7 @@ export const ChapultepecBoard = ({
           <p>{BRIEFING.specialRule}</p>
           <h3 className="mako-label">Cómo jugar</h3>
           <ul>
-            {BRIEFING.controls.map(line => <li key={line}>{line}</li>)}
+            {(coarse ? BRIEFING.controlsTouch : BRIEFING.controls).map(line => <li key={line}>{line}</li>)}
           </ul>
           {!mode && (
             <>
@@ -486,6 +565,8 @@ export const ChapultepecBoard = ({
           ))}
         </Modal>
       )}
+
+      {rotate && <RotateNotice />}
 
       {dialog === 'inicio' && <StartScreen onStart={handleStart} />}
       {dialog === 'titulo' && <TitleScreen savedGame={savedGame} onSelect={handleTitle} />}

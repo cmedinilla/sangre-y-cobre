@@ -64,6 +64,12 @@
   display: block;
   max-width: 100%;
   height: auto !important;
+  /* Con el dedo: sin zoom por toque doble ni su retraso, sin menú ni selección al mantener pulsado */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Panel lateral */
@@ -327,3 +333,131 @@
 }
 .end-summary dt { color: var(--mako-ink-muted, #b8bcd0); }
 .end-summary dd { margin: 0; color: var(--mako-ink-yellow); }
+
+/* Diseño compacto (spec juego-en-movil): ventana de 500 px de alto o menos, p. ej. un teléfono en horizontal.
+   Board.jsx pone .game--compacta (useDisplayMode). Todo cabe en 100svh sin desplazar la página: el lienzo se
+   ajusta al alto que queda y el panel es una columna a la derecha que se desplaza sola. El lienzo conserva su
+   resolución interna (coordenadas de Pixi y áreas de clic intactas); el navegador solo lo escala. */
+
+.game--compacta {
+  --panel-compacto: clamp(240px, 32vw, 320px);
+  box-sizing: border-box;
+  height: 100svh;
+  padding: 4px;
+  overflow: hidden;
+}
+
+.game--compacta .game__layout {
+  flex-wrap: nowrap;
+  gap: 6px;
+  height: 100%;
+  align-items: stretch;
+}
+
+.game--compacta .board-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px;
+}
+
+/* Con width y height en auto, max-width y max-height escalan el lienzo sin deformarlo */
+.game--compacta .iso-canvas {
+  width: auto !important;
+  height: auto !important;
+  max-width: calc(100vw - var(--panel-compacto) - 30px);
+  max-height: calc(100svh - 24px);
+}
+
+.game--compacta .panel {
+  flex: 0 0 var(--panel-compacto);
+  width: var(--panel-compacto);
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Los comandos quedan siempre a la vista, pegados al pie de la columna aunque haya que desplazarla */
+.game--compacta .panel__menu {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.game--compacta .panel__section h2 { margin: 0 0 4px; }
+.game--compacta .stats { font-size: 17px; }
+.game--compacta .unit-card { margin-bottom: 4px; }
+.game--compacta .panel .mako-gauge { margin-bottom: 4px; }
+.game--compacta .tutorial-tip__text { font-size: 16px; }
+
+/* Indicador de turno sobre el tablero, en la esquina superior izquierda (el rombo isométrico la deja vacía) */
+.board-frame__turn {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 1;
+  pointer-events: none;
+}
+.turn-banner--compacto {
+  gap: 6px;
+  font-size: 17px;
+}
+.game--compacta .turn-toast {
+  top: 44px;
+  font-size: 18px;
+}
+
+/* Pantalla de título: en una ventana baja, su menú se desplaza dentro en vez de salirse */
+.title-screen__window {
+  max-height: calc(100svh - 32px);
+  overflow-y: auto;
+}
+.game--compacta .title-screen { padding: 8px; }
+.game--compacta .title-screen__name { font-size: 30px; }
+.game--compacta .title-screen__subtitle { margin-bottom: 8px; font-size: 17px; }
+
+/* Aviso para girar el teléfono: tapa todo, ventanas incluidas */
+.rotate-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #05070e;
+}
+.rotate-notice__window {
+  max-width: 320px;
+  text-align: center;
+}
+.rotate-notice__title { margin: 12px 0 6px; font-size: 28px; }
+.rotate-notice__text { margin: 0; font-size: 19px; line-height: 1.25; }
+/* Un teléfono dibujado con CSS que se tumba (sin moverse con «reducir movimiento») */
+.rotate-notice__icon {
+  width: 34px;
+  height: 56px;
+  margin: 4px auto 0;
+  border: 3px solid var(--mako-ink-yellow, #ffd800);
+  border-radius: 6px;
+  animation: rotate-notice 2.4s ease-in-out infinite;
+}
+@keyframes rotate-notice {
+  0%, 30% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(-90deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotate-notice__icon { animation: none; transform: rotate(-90deg); }
+}
+
+/* Con el dedo, opciones de menú más altas: la de Materia UI mide unos 20 px */
+@media (pointer: coarse) {
+  .mako-list-item[role='option'] {
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+  }
+}

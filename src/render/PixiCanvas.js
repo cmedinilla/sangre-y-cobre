@@ -61,6 +61,8 @@ export class IsoRenderer {
     this.unitSprites = new Map();
     this.hover = null;
     this.hoverIndex = null;
+    // Tipo del último puntero que tocó el lienzo ('mouse' | 'touch' | 'pen'): con el dedo no hay hover
+    this.lastPointerType = null;
     this.mapKey = null;
     this.destroyed = false;
     // Animaciones: la última acción vista (G.lastAction.id), las figuras caídas que aún se desvanecen
@@ -95,6 +97,7 @@ export class IsoRenderer {
     app.canvas.classList.add('iso-canvas');
     app.canvas.addEventListener('contextmenu', this.handleContextMenu);
     app.canvas.addEventListener('pointerleave', this.handlePointerLeave);
+    app.canvas.addEventListener('pointerdown', this.handlePointerDown);
     element.appendChild(app.canvas);
 
     this.world = new Container({ sortableChildren: true });
@@ -111,6 +114,7 @@ export class IsoRenderer {
     if (!this.app) return;
     this.app.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.app.canvas.removeEventListener('pointerleave', this.handlePointerLeave);
+    this.app.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.app.ticker.remove(this.tick);
     this.app.destroy(true, { children: true });
     this.app = null;
@@ -120,15 +124,24 @@ export class IsoRenderer {
     this.callbacks = callbacks;
   }
 
+  // Mantener pulsado con el dedo también dispara `contextmenu`: ahí no cancela (solo el clic derecho)
   handleContextMenu = (event) => {
     event.preventDefault();
-    this.callbacks.onCancel?.();
+    if (this.lastPointerType !== 'touch') this.callbacks.onCancel?.();
   };
 
-  handlePointerLeave = () => this.setHover(null);
+  handlePointerDown = (event) => {
+    this.lastPointerType = event.pointerType;
+  };
+
+  // Con el dedo, `pointerleave` llega al levantarlo: no debe borrar el foco del toque
+  handlePointerLeave = (event) => {
+    if (event.pointerType !== 'touch') this.setHover(null);
+  };
 
   // view: { G, reachable: number[], targets: unitId[], selectedPosition: number | null, previewPosition?: number | null,
-  //         speed?: 1 | 2 | 4, instant?: boolean }. `instant` (turno de la IA saltado) aplica las acciones sin animarlas
+  //         focusPosition?: number | null, speed?: 1 | 2 | 4, instant?: boolean }. `focusPosition` es la casilla
+  //         enfocada con el dedo (se marca como el hover del ratón). `instant` (turno de la IA saltado) aplica las acciones sin animarlas
   render(view) {
     if (!this.app) {
       this.pending = view;
@@ -194,10 +207,14 @@ export class IsoRenderer {
       container.eventMode = terrain === 'penasco' ? 'passive' : 'static';
       container.cursor = terrain === 'penasco' ? 'default' : 'pointer';
       container.hitArea = new Polygon(prismOutline(cx, cy, prismHeight));
+      // El clic dice si vino del dedo: Board.jsx usa entonces el flujo de tocar para enfocar y otra vez para actuar
       container.on('pointertap', (event) => {
-        if (event.button === 0) this.callbacks.onCellClick?.(index);
+        if (event.button === 0) this.callbacks.onCellClick?.(index, { touch: event.pointerType === 'touch' });
       });
-      container.on('pointerover', () => this.setHover(index));
+      // Con el dedo, Pixi emite `pointerover` justo antes del toque: no es un hover
+      container.on('pointerover', (event) => {
+        if (event.pointerType !== 'touch') this.setHover(index);
+      });
 
       this.world.addChild(container);
       this.tiles.push({ container, overlay, cx, cy, x, y, terrain });
@@ -216,7 +233,7 @@ export class IsoRenderer {
     this.callbacks.onCellHover?.(index);
   }
 
-  drawOverlays({ G, reachable, targets, selectedPosition, previewPosition = null }) {
+  drawOverlays({ G, reachable, targets, selectedPosition, previewPosition = null, focusPosition = null }) {
     const reachableSet = new Set(reachable);
     const targetPositions = new Set(targets.map(id => G.units[id]?.position));
 
@@ -240,6 +257,7 @@ export class IsoRenderer {
         overlay.poly(insetDiamond(cx, cy, 3)).stroke({ width: 3, color: HIGHLIGHT.selected.stroke });
       }
       if (previewPosition === index) drawDashedDiamond(overlay, insetDiamond(cx, cy, 5));
+      if (focusPosition === index) overlay.poly(shape).stroke({ width: 2, color: HIGHLIGHT.hover.stroke, alpha: 0.9 });
     });
   }
 
