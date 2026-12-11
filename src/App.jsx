@@ -1,13 +1,7 @@
 // src/App.jsx
-import { Client } from 'boardgame.io/react';
-import { ChapultepecGame } from './game/ChapultepecGame';
-import { ChapultepecBoard } from './board/Board';
+// Jugador 0 (México) contra jugador 1 (EEUU). El panel de depuración de boardgame.io solo aparece en desarrollo
+import { GameClient } from './board/GameClient';
 
-const App = Client({
-  game: ChapultepecGame,
-  board: ChapultepecBoard,
-  numPlayers: 2, // Jugador 0 (México) vs Jugador 1 (EEUU)
-  debug: import.meta.env.DEV, // El panel de depuración solo aparece en desarrollo
-});
+const App = () => <GameClient debug={import.meta.env.DEV} />;
 
 export default App;

@@ -262,6 +262,12 @@
   font-size: 20px;
 }
 
+.title-screen__detail {
+  display: block;
+  color: var(--mako-ink-yellow);
+  font-size: 18px;
+}
+
 .title-screen__prompt {
   margin: 8px 0 4px;
   animation: title-prompt 1.6s steps(2, jump-none) infinite;

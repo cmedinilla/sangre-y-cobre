@@ -18,8 +18,11 @@ export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled, spe
   const gameover = ctx.gameover ?? null;
   const ladderCount = Object.keys(G.ladders).length;
 
-  // Lo último que ya sonó (o que ya estaba al montar): el primer estado y el reinicio no suenan
-  const seen = useRef({ actionId: G.lastAction?.id ?? null, turn: ctx.turn, ladders: ladderCount, gameover });
+  // Lo último que ya sonó (o que ya estaba al montar): el primer estado y el reinicio no suenan.
+  // `playing` es si ya había batalla en el render anterior (lo actualiza el último efecto): en el que empieza
+  // (nueva o continuada desde una partida guardada) el estado se toma como visto y no suenan acciones, turno
+  // ni escalas
+  const seen = useRef({ actionId: G.lastAction?.id ?? null, turn: ctx.turn, ladders: ladderCount, gameover, playing });
 
   useEffect(() => {
     setBusEnabled('sfx', sfxEnabled);
@@ -35,7 +38,7 @@ export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled, spe
     const id = action?.id ?? null;
     const previous = seen.current.actionId;
     seen.current.actionId = id;
-    if (!playing || skipping || id === null || (previous !== null && id <= previous)) return;
+    if (!playing || !seen.current.playing || skipping || id === null || (previous !== null && id <= previous)) return;
     for (const cue of soundCuesFor(action, G, speed)) playSfx(cue.sound, cue.at);
   }, [G, playing, skipping, speed]);
 
@@ -43,14 +46,14 @@ export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled, spe
   useEffect(() => {
     const previous = seen.current.turn;
     seen.current.turn = ctx.turn;
-    if (playing && !gameover && ctx.turn > previous) playSfx('turno');
+    if (playing && seen.current.playing && !gameover && ctx.turn > previous) playSfx('turno');
   }, [ctx.turn, playing, gameover]);
 
   // Aviso de escala: aparece una entrada nueva en G.ladders
   useEffect(() => {
     const previous = seen.current.ladders;
     seen.current.ladders = ladderCount;
-    if (playing && ladderCount > previous) playSfx('escala');
+    if (playing && seen.current.playing && ladderCount > previous) playSfx('escala');
   }, [ladderCount, playing]);
 
   // Música del bando en turno; antes de elegir bando, la del título; se calla al terminar la partida
@@ -67,4 +70,9 @@ export const useGameAudio = ({ G, ctx, mode, menu, sfxEnabled, musicEnabled, spe
     const humanWon = mode.ai === null || gameover.winner === RIVAL[mode.ai];
     playStinger(humanWon ? 'victoria' : 'derrota');
   }, [gameover, playing, mode]);
+
+  // Último: a partir del render siguiente, los efectos saben si ya había batalla
+  useEffect(() => {
+    seen.current.playing = playing;
+  }, [playing]);
 };

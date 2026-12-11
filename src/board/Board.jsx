@@ -1,5 +1,5 @@
 // src/board/Board.jsx
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { PLAYER_NAMES } from '../game/ChapultepecGame';
 import { attackTargets, bestAttackFrom, currentRound, damageBreakdown, reachableCells } from '../game/rules';
 import { describeAIMove, nextAIMove } from '../game/ai';
@@ -32,7 +32,10 @@ import './Board.css';
 const RIVAL = { '0': '1', '1': '0' };
 
 
-export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
+// `savedGame` ({ round, mode } o null), `persistGame`, `resumeGame` y `discardGame` vienen de GameClient.jsx
+export const ChapultepecBoard = ({
+  G, ctx, moves, events, reset, savedGame = null, persistGame = () => {}, resumeGame = () => null, discardGame = () => {},
+}) => {
   const { cells, units, scenario } = G;
 
   // Estado local de la UI: unidad seleccionada, casilla bajo el cursor y ventana abierta
@@ -139,6 +142,16 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     return () => clearTimeout(timer);
   }, [announce, aiPreview, moves, skipping, speed]);
 
+  // Partida guardada: con la batalla en marcha se guarda en cada estado nuevo; al terminar se borra.
+  // Sin modo (título, informe) no se toca, así que «Salir al menú» conserva el último guardado
+  const saveBattle = useEffectEvent(() => {
+    if (gameOver) discardGame();
+    else persistGame(mode);
+  });
+  useEffect(() => {
+    if (mode !== null) saveBattle();
+  }, [G, ctx, mode]);
+
   // Registra lo que hace el bando humano en turno; el tutorial avanza con estos eventos
   const tutorialEvent = (event) => setTutorial(state => recordEvent(state, ctx.currentPlayer, event));
 
@@ -221,7 +234,8 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     setDialog(null);
   };
 
-  // «Salir al menú» y «Menú principal»: descarta la partida; sin modo, la IA no juega y vuelve la música del título
+  // «Salir al menú» y «Menú principal»: vuelve al título con una partida nueva detrás; la jugada queda guardada
+  // para «Continuar» (si terminó, ya se borró). Sin modo, la IA no juega y vuelve la música del título
   const exitToTitle = () => {
     reset();
     setTutorial(initialTutorial());
@@ -242,8 +256,23 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
     setReturnTo(null);
   };
 
+  // «Continuar»: restaura la partida guardada con su modo. La restaurada no trae lastAction, así que nada se
+  // anima, y useGameAudio no suena en el render en que empieza la batalla (ni turno ni escalas por el salto)
+  const continueBattle = () => {
+    startAudio();
+    const savedMode = resumeGame();
+    if (!savedMode) return;
+    setMode(savedMode);
+    setTutorial(initialTutorial());
+    setSelectedId(null);
+    setSkipTurn(null);
+    setReturnTo(null);
+    setDialog(null);
+  };
+
   const handleTitle = (option) => {
     if (option === 'nueva') setDialog('briefing');
+    else if (option === 'continuar') continueBattle();
     else openFrom('titulo', option);
   };
 
@@ -459,7 +488,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
       )}
 
       {dialog === 'inicio' && <StartScreen onStart={handleStart} />}
-      {dialog === 'titulo' && <TitleScreen onSelect={handleTitle} />}
+      {dialog === 'titulo' && <TitleScreen savedGame={savedGame} onSelect={handleTitle} />}
 
       {dialog === 'ajustes' && (
         <SettingsDialog
@@ -492,7 +521,7 @@ export const ChapultepecBoard = ({ G, ctx, moves, events, reset }) => {
       {dialog === 'confirmar-salida' && (
         <ConfirmDialog
           title="Salir al menú"
-          text="Se descarta la partida y vuelves a la pantalla de título."
+          text="La partida queda guardada; podrás continuarla desde el título."
           confirmLabel="Salir"
           onConfirm={exitToTitle}
           onCancel={() => setDialog('pausa')}

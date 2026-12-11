@@ -18,7 +18,7 @@ rules:
   tasks:
     - Incluye una tarea para agregar o actualizar pruebas cuando cambien reglas de src/game.
     - Termina con una tarea de verificación (npm run lint, npm test, npm run build) y otra para marcar el ROADMAP.md.
-    - La última tarea es archivar el cambio: CI rechaza PRs con cambios de OpenSpec abiertos.
+    - 'La última tarea es archivar el cambio: CI rechaza PRs con cambios de OpenSpec abiertos.'
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
