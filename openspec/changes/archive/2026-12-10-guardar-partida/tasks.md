@@ -33,4 +33,4 @@
 - [x] 5.1 Actualizar `AGENTS.md`: `GameClient.jsx` y `saveStorage.js` en la estructura, el guardado en el flujo de ventanas (`exitToTitle` ya no descarta), y la regla de subir `SAVE_VERSION` si cambia la forma de `G` o el mapa
 - [x] 5.2 `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate` en verde
 - [x] 5.3 Marcar «Guardar la partida en `localStorage`» en `ROADMAP.md` (M5)
-- [ ] 5.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `guardado-de-partida` y modifica "Pantalla de título" y "Reiniciar y salir con confirmación" en `menus-y-pantallas`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
+- [x] 5.4 Archivar el cambio con `openspec-archive-change` (crea la capacidad `guardado-de-partida` y modifica "Pantalla de título" y "Reiniciar y salir con confirmación" en `menus-y-pantallas`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos.
