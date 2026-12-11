@@ -36,6 +36,19 @@ export const BRIEFING = {
     'En un jugador, la IA mueve el otro bando en su turno; mientras tanto no puedes dar órdenes.',
     'Para no esperar a la IA, pulsa «Saltar turno» o Espacio; en Ajustes puedes acelerar el juego a ×2 o ×4.',
   ],
+  // Lo mismo para jugar con el dedo (spec juego-en-movil): sin clic, cursor ni teclas
+  controlsTouch: [
+    'Toca una unidad propia para seleccionarla: las casillas azules muestran a dónde puede moverse; las rojas, a quién puede atacar.',
+    'Toca una casilla o un enemigo para ver qué hay y el daño exacto; toca otra vez la misma casilla para moverte o atacar.',
+    'Primero se mueve y luego se ataca. Atacar o «Esperar» termina la acción de la unidad.',
+    'Atacar desde más alto hace más daño, y el castillo y el bosque dan cobertura.',
+    'Entre un nivel y otro del cerro hay desnivel: solo se sube o se baja por las rampas, o por los muros con escalas.',
+    'Si un enemigo no está a tiro, al tocarlo verás el pronóstico desde la mejor casilla a la que puedes moverte.',
+    'La artillería no dispara a quemarropa ni después de moverse.',
+    'Toca la unidad seleccionada, o dos veces una casilla vacía, para cancelar la selección.',
+    'En un jugador, la IA mueve el otro bando en su turno; mientras tanto no puedes dar órdenes.',
+    'Para no esperar a la IA, pulsa «Saltar turno»; «Pausa» abre el menú. En Ajustes puedes acelerar el juego a ×2 o ×4.',
+  ],
 };
 
 export const HISTORICAL_CONTEXT = {
@@ -114,6 +127,12 @@ export const TITLE = {
     ajustes: 'Ajustes',
     creditos: 'Créditos',
   },
+};
+
+// Aviso a pantalla completa con el teléfono en vertical (src/board/RotateNotice.jsx)
+export const ROTATE_NOTICE = {
+  title: 'Gira el teléfono',
+  text: 'La batalla se juega en horizontal. La partida te espera.',
 };
 
 // Créditos: el proyecto y las tecnologías. Los nombres de las personas los añade el equipo

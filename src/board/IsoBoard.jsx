@@ -4,18 +4,18 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { IsoRenderer } from '../render/PixiCanvas';
 
 export const IsoBoard = ({
-  G, reachable, targets, selectedPosition, previewPosition = null, speed = 1, instant = false, onCellClick, onCellHover, onCancel,
+  G, reachable, targets, selectedPosition, previewPosition = null, focusPosition = null, speed = 1, instant = false, onCellClick, onCellHover, onCancel,
 }) => {
   const hostRef = useRef(null);
   const rendererRef = useRef(null);
 
-  const handleClick = useEffectEvent((index) => onCellClick(index));
+  const handleClick = useEffectEvent((index, detail) => onCellClick(index, detail));
   const handleHover = useEffectEvent((index) => onCellHover(index));
   const handleCancel = useEffectEvent(() => onCancel());
 
   useEffect(() => {
     const renderer = new IsoRenderer({
-      onCellClick: (index) => handleClick(index),
+      onCellClick: (index, detail) => handleClick(index, detail),
       onCellHover: (index) => handleHover(index),
       onCancel: () => handleCancel(),
     });
@@ -28,8 +28,8 @@ export const IsoBoard = ({
   }, []);
 
   useEffect(() => {
-    rendererRef.current?.render({ G, reachable, targets, selectedPosition, previewPosition, speed, instant });
-  }, [G, reachable, targets, selectedPosition, previewPosition, speed, instant]);
+    rendererRef.current?.render({ G, reachable, targets, selectedPosition, previewPosition, focusPosition, speed, instant });
+  }, [G, reachable, targets, selectedPosition, previewPosition, focusPosition, speed, instant]);
 
   return <div ref={hostRef} className="iso-board" />;
 };
