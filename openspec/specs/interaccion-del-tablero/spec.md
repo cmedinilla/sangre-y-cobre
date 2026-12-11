@@ -59,15 +59,19 @@ Con una unidad seleccionada que aún no se movió, al pasar el cursor sobre un e
 - **THEN** no hay pronóstico tras moverse, porque la artillería no ataca después de moverse
 
 ### Requirement: Indicador de turno
-El encabezado SHALL mostrar, además de la ronda y el bando en turno, cuántas unidades de ese bando faltan por actuar sobre las que tiene. Al empezar cada turno, el tablero MUST mostrar durante menos de dos segundos un aviso con la ronda y el bando, sin bloquear la entrada; con "reducir movimiento" el aviso aparece y desaparece sin desplazarse.
+El indicador de turno SHALL mostrar, además de la ronda y el bando en turno, cuántas unidades de ese bando faltan por actuar sobre las que tiene. Va en el encabezado o, en el diseño compacto (ver `juego-en-movil`), sobre el tablero. Al empezar cada turno, el tablero MUST mostrar durante menos de dos segundos un aviso con la ronda y el bando, sin bloquear la entrada; con "reducir movimiento" el aviso aparece y desaparece sin desplazarse.
 
 #### Scenario: Unidades por actuar
 - **WHEN** México tiene 8 unidades y 5 ya actuaron
-- **THEN** el encabezado muestra "Por actuar 3/8"
+- **THEN** el indicador de turno muestra "Por actuar 3/8"
 
 #### Scenario: Cambio de turno
 - **WHEN** termina el turno de México y empieza el de EEUU
 - **THEN** aparece sobre el tablero un aviso "Ronda N · Turno de EEUU" que se va solo
+
+#### Scenario: Diseño compacto
+- **WHEN** la batalla se juega en el diseño compacto
+- **THEN** la ronda, el bando y las unidades por actuar se ven sobre el tablero, sin tapar casillas del cerro
 
 ### Requirement: Registro de combate
 Cada entrada del registro SHALL distinguirse por bando (colores de México y EEUU) y por tipo: los cambios de ronda MUST verse como separadores, y las caídas y las escalas MUST destacarse. Las entradas más recientes van arriba y los textos no cambian. Cada entrada MUST conservar su identidad al llegar entradas nuevas, también cuando el registro llega a su límite.
@@ -88,7 +92,7 @@ El panel SHALL ofrecer un menú con "Esperar" (activo solo con una unidad selecc
 - **THEN** el turno avanza dos veces
 
 ### Requirement: Ventanas de la partida
-Al cargar la demo SHALL mostrarse la pantalla de título. «Nueva partida» MUST abrir el informe de misión con la elección de modo; elegir un modo MUST iniciar la batalla, y el informe inicial MUST NOT cerrarse con Escape, solo eligiendo un modo o con «Volver al menú». Al terminar MUST abrirse la pantalla de victoria o derrota, que MUST NOT cerrarse con Escape. El sonido de los menús SHALL poder activarse y desactivarse desde el encabezado.
+Al cargar la demo SHALL mostrarse la pantalla de título. «Nueva partida» MUST abrir el informe de misión con la elección de modo; elegir un modo MUST iniciar la batalla, y el informe inicial MUST NOT cerrarse con Escape, solo eligiendo un modo o con «Volver al menú». Al terminar MUST abrirse la pantalla de victoria o derrota, que MUST NOT cerrarse con Escape. El sonido de los menús SHALL poder activarse y desactivarse desde Ajustes y, cuando se muestra el encabezado, también desde él.
 
 #### Scenario: Fin de partida
 - **WHEN** se cumple una condición de victoria

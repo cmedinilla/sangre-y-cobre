@@ -80,7 +80,7 @@ Objetivo: una **demo de rebanada vertical** (una batalla completa, ~10–15 min,
 
 - [ ] Desplegar la demo web en itch.io o en una URL propia.
 - [x] Guardar la partida en `localStorage` (se guarda sola; «Continuar» en el título).
-- [ ] Jugar en el teléfono en horizontal: modo táctil, diseño compacto y aviso para girar (falta probarlo en un teléfono real).
+- [x] Jugar en el teléfono en horizontal: modo táctil, diseño compacto y aviso para girar.
 - [ ] Jugar en línea: partidas entre dos personas en red, p. ej. con el servidor de boardgame.io (`Server` y el transporte `SocketIO`), salas para invitar a un rival y elección de bando. Revisar antes las vulnerabilidades heredadas del servidor (`@koa/cors`).
 - [ ] Analítica básica: cuántos terminan la batalla, duración de la partida y bando elegido.
 - [ ] Más adelante: empaquetar para escritorio (Tauri o Electron) para Steam.

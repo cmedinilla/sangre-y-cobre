@@ -6,7 +6,7 @@
 ## 2. Renderizador
 
 - [x] 2.1 En `PixiCanvas.js`, pasar `{ touch }` en `onCellClick`, ignorar `pointerover` táctil, no cancelar con `contextmenu` tras un toque y dibujar `focusPosition` con el trazo del hover; propagarlo en `IsoBoard.jsx`; verificar que con ratón el hover, el clic y el clic derecho siguen igual en `npm run dev`
-- [ ] 2.2 Añadir al lienzo `touch-action: manipulation`, `-webkit-touch-callout: none`, `user-select: none` y `-webkit-tap-highlight-color: transparent`; verificar con la emulación táctil de Chrome DevTools que un toque doble no hace zoom
+- [x] 2.2 Añadir al lienzo `touch-action: manipulation`, `-webkit-touch-callout: none`, `user-select: none` y `-webkit-tap-highlight-color: transparent`; verificar con la emulación táctil de Chrome DevTools que un toque doble no hace zoom
 
 ## 3. Flujo táctil en el tablero
 
@@ -30,8 +30,8 @@
 ## 7. Documentación y verificación
 
 - [x] 7.1 Actualizar `AGENTS.md`: estructura (`touch.js`, `useDisplayMode.js`, `RotateNotice`), una sección «Móvil» con la detección, el foco táctil sobre `hoverIndex`, el diseño compacto y el aviso para girar, y la mención del encabezado en «Ventanas y flujo»; verificar leyendo que coincide con el código
-- [ ] 7.2 Probar con ratón a 1280 × 800 que nada cambió (hover, pronóstico, clic directo, clic derecho, Escape, Espacio) y probar en la emulación táctil de Chrome DevTools a 844 × 360 una ronda completa contra la IA
-- [ ] 7.3 Pedir al humano una prueba en un teléfono real en horizontal (tamaño de los rombos, barra del navegador, toque doble); anotar el resultado en el resumen
+- [x] 7.2 Probar con ratón a 1280 × 800 que nada cambió (hover, pronóstico, clic directo, clic derecho, Escape, Espacio) y probar en la emulación táctil de Chrome DevTools a 844 × 360 una ronda completa contra la IA
+- [x] 7.3 Pedir al humano una prueba en un teléfono real en horizontal (tamaño de los rombos, barra del navegador, toque doble); anotar el resultado en el resumen
 - [x] 7.4 Ejecutar `npm run lint`, `npm test`, `npm run build` y `npm run spec:validate`; todos deben pasar
-- [ ] 7.5 Añadir en el `ROADMAP.md` (M5) la línea «Jugar en el teléfono en horizontal: modo táctil, diseño compacto y aviso para girar» y marcarla con `[x]`
-- [ ] 7.6 Archivar el cambio con `openspec-archive-change` (crea la capacidad `juego-en-movil` y modifica «Indicador de turno» y «Ventanas de la partida» en `interaccion-del-tablero`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos
+- [x] 7.5 Añadir en el `ROADMAP.md` (M5) la línea «Jugar en el teléfono en horizontal: modo táctil, diseño compacto y aviso para girar» y marcarla con `[x]`
+- [x] 7.6 Archivar el cambio con `openspec-archive-change` (crea la capacidad `juego-en-movil` y modifica «Indicador de turno» y «Ventanas de la partida» en `interaccion-del-tablero`) y verificar que `npm run spec:closed` pasa: CI rechaza PRs con cambios de OpenSpec abiertos
